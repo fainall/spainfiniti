@@ -149,7 +149,8 @@ input:focus,textarea:focus{outline:none;border-color:var(--gold)}
    (horario del local, profesionales, citas ya tomadas y reglas del servicio)
    ═══════════════════════════════════════════ */
 const params = new URLSearchParams(location.search)
-const svcId = params.get('svc')
+/* el servicio va en la ruta (/reservar/{id}); el ?svc= viejo sigue sirviendo */
+const svcId = (location.pathname.match(/\/reservar\/([a-z0-9-]+)/i) || [])[1] || params.get('svc')
 /* Reserva pagada con gift card: se llega desde /giftcard con ?gc=CODIGO.
    No se cobra nada aqui; la reserva queda anotada con el codigo y en el
    local se canjea al atender. */
@@ -668,7 +669,7 @@ function teclaBuscarServicio(e){
   if(e.key === 'Enter'){ const b = document.querySelector('#svcRes .svc-op[onclick]'); if(b){ e.preventDefault(); b.click() } }
   if(e.key === 'ArrowDown'){ const b = document.querySelector('#svcRes .svc-op[onclick]'); if(b){ e.preventDefault(); b.focus() } }
 }
-function irAServicio(id){ location.href = '/reservar?svc=' + encodeURIComponent(id) }
+function irAServicio(id){ location.href = '/reservar/' + encodeURIComponent(id) }
 document.addEventListener('click', e => { if(!e.target.closest('.svc-buscar')){ const c = document.getElementById('svcRes'); if(c) c.classList.remove('show') } })
 
 /* ── Buscar fecha ──

@@ -22,6 +22,13 @@ RewriteRule ^ /categoria/%1? [R=301,L]
 RewriteRule ^servicio/([a-z0-9-]+)/?$ /servicio.html?id=$1 [L,QSA]
 RewriteRule ^categoria/([a-z0-9-]+)/?$ /categoria.html?cat=$1 [L,QSA]
 
+# Reserva: /reservar/{servicio} (pedido de Luis, 28-nov). El enlace viejo con
+# solo ?svc= se redirige; con gift card o cambio de hora (?gc=, ?cambiar=)
+# se deja como viene.
+RewriteCond %{THE_REQUEST} ^[A-Z]{3,}\s/reservar(\.html)?\?svc=([a-z0-9-]+)\s [NC]
+RewriteRule ^ /reservar/%2? [R=301,L]
+RewriteRule ^reservar/([a-z0-9-]+)/?$ /reservar.html?svc=$1 [L,QSA]
+
 # ── PROMO: URL dinámica según el evento activo ──
 # URL vieja (día de la madre) → página genérica
 RewriteRule ^promocion-dia-de-la-madre(\.html)?/?$ /promocion [R=301,L]

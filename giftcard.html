@@ -1103,7 +1103,7 @@ function pintarCanje(j){
     else if(j.vencida)
       accion = '<a class="gc-btn gc-btn-outline" target="_blank" rel="noopener" href="' + escGc(waGc('Hola, mi gift card ' + j.codigo + ' venció y quisiera consultar por ' + s.nombre)) + '">Escríbenos</a>'
     else if(s.svc && s.propia)
-      accion = '<a class="gc-btn gc-btn-gold" href="/reservar.html?svc=' + encodeURIComponent(s.svc) + '&gc=' + encodeURIComponent(j.codigo) + '">Agendar mi hora</a>'
+      accion = '<a class="gc-btn gc-btn-gold" href="/reservar/' + encodeURIComponent(s.svc) + '?gc=' + encodeURIComponent(j.codigo) + '">Agendar mi hora</a>'
     else if(s.agendapro)   /* se agenda en AgendaPro: el codigo se muestra al llegar */
       accion = '<div class="gcx-ap"><a class="gc-btn gc-btn-gold" target="_blank" rel="noopener" href="' + escGc(s.agendapro) + '">Agendar mi hora</a>'
         + '<span>Al reservar y al llegar, indica tu código <b>' + escGc(j.codigo) + '</b>: el servicio ya está pagado.</span></div>'

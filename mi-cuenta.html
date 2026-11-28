@@ -213,7 +213,7 @@ function acciones(c) {
   }
   if (c.cambiable) {
     const cambiar = c.servicio_id
-      ? `<a class="mc-accion" href="/reservar.html?svc=${encodeURIComponent(c.servicio_id)}&cambiar=${encodeURIComponent(c.id)}"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Cambiar</a>`
+      ? `<a class="mc-accion" href="/reservar/${encodeURIComponent(c.servicio_id)}?cambiar=${encodeURIComponent(c.id)}"><i class="fa-regular fa-calendar" aria-hidden="true"></i> Cambiar</a>`
       : ''
     return `<div class="mc-acciones-cita">${cambiar}
       <button type="button" class="mc-accion rojo" data-cancelar="${esc(c.id)}"><i class="fa-regular fa-circle-xmark" aria-hidden="true"></i> Cancelar</button></div>`
