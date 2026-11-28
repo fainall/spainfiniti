@@ -19,6 +19,18 @@ body{font-family:'Montserrat',sans-serif;background:#F5F2EC;color:var(--dark);pa
 .body{padding:24px}
 .svc-box{background:var(--cream);border:1px solid var(--border);border-radius:12px;padding:16px 18px;margin-bottom:22px}
 .svc-name{font-family:'Playfair Display',serif;font-size:1.15rem;margin-bottom:6px}
+/* buscar otro servicio sin salir de la página (pedido de Luis, 28-nov) */
+.svc-buscar{position:relative;margin-top:12px}
+.svc-buscar input{width:100%;box-sizing:border-box;border:1px solid var(--border);border-radius:22px;padding:10px 16px;font-family:inherit;font-size:.88rem;background:#fff}
+.svc-buscar input:focus{outline:none;border-color:var(--gold)}
+.svc-res{display:none;position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 28px rgba(0,0,0,.12);z-index:20;max-height:320px;overflow-y:auto}
+.svc-res.show{display:block}
+.svc-op{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--border);background:#fff;padding:10px 14px;font-family:inherit;cursor:pointer}
+.svc-op:last-child{border-bottom:0}
+.svc-op:hover,.svc-op:focus{background:var(--cream);outline:none}
+.svc-op strong{display:block;font-size:.86rem;color:var(--dark,#222)}
+.svc-op span{font-size:.74rem;color:var(--mid)}
+.svc-op.vacio{cursor:default;color:var(--mid);font-size:.82rem}
 .svc-meta{display:flex;gap:14px;flex-wrap:wrap;font-size:.82rem;color:var(--mid)}
 .svc-price{font-weight:700;color:var(--gold-d)}
 .sp-tag{display:inline-block;background:#e4f7ec;color:#1f7a4c;font-size:.68rem;font-weight:700;padding:3px 9px;border-radius:20px;margin-top:8px}
@@ -605,6 +617,10 @@ function render(){
           : `<span class="svc-price">${esc(servicio.price || money(p0))}</span>`}
       </div>
       ${m.hourMode === 'range' ? `<span class="sp-tag">Se realiza entre ${m.from} y ${m.to}</span>` : ''}
+      ${giftcard || citaCambiar ? '' : `<div class="svc-buscar">
+        <input type="search" id="svcBusca" placeholder="🔍 Buscar otro servicio" autocomplete="off" aria-label="Buscar otro servicio"
+          oninput="buscarServicio(this.value)" onfocus="buscarServicio(this.value)" onkeydown="teclaBuscarServicio(event)">
+        <div class="svc-res" id="svcRes"></div></div>`}
       ${giftcard ? `<div class="gc-aviso">Gift card <strong>${esc(giftcard.codigo)}</strong>${giftcard.para ? ' de ' + esc(giftcard.para) : ''} · válida hasta el ${giftcard.vence.split('-').reverse().join('/')}. No pagas nada al reservar.</div>` : ''}
     </div>
     ${pintarBienvenida()}
@@ -627,6 +643,34 @@ function elegirPrimerDiaConHoras(){
   }
 }
 function elegirDia(f){ fechaSel = f; horaSel = null; notaBusqueda = ''; render() }
+/* ── Buscar otro servicio ──
+   Luis (28-nov): estando en la reserva de un servicio, poder buscar otro
+   sin volver al sitio. Busca en el catálogo público (los internos no
+   están) por nombre o categoría; al elegir, se abre su reserva. */
+function serviciosPublicos(){
+  const out = []
+  ;(typeof CATEGORIES !== 'undefined' ? CATEGORIES : []).forEach(c => (c.services || []).forEach(s => out.push({ s, cat: c.name || '' })))
+  return out
+}
+function buscarServicio(q){
+  const caja = document.getElementById('svcRes'); if(!caja) return
+  const palabras = normNombre(q).split(' ').filter(Boolean)
+  if(!palabras.length){ caja.classList.remove('show'); caja.innerHTML = ''; return }
+  const res = serviciosPublicos().filter(x => x.s.id !== svcId && palabras.every(p => normNombre(x.s.name + ' ' + x.cat).includes(p))).slice(0, 12)
+  caja.innerHTML = res.length
+    ? res.map(x => `<button type="button" class="svc-op" onclick="irAServicio('${esc(x.s.id)}')"><strong>${esc(x.s.name)}</strong>
+        <span>${esc(x.cat)}${x.s.duration ? ' · ' + durMin(x.s.duration) + ' min' : ''}${x.s.price ? ' · ' + esc(x.s.price) : ''}</span></button>`).join('')
+    : '<div class="svc-op vacio">No encontramos servicios con esa búsqueda.</div>'
+  caja.classList.add('show')
+}
+function teclaBuscarServicio(e){
+  if(e.key === 'Escape'){ const c = document.getElementById('svcRes'); if(c) c.classList.remove('show') }
+  if(e.key === 'Enter'){ const b = document.querySelector('#svcRes .svc-op[onclick]'); if(b){ e.preventDefault(); b.click() } }
+  if(e.key === 'ArrowDown'){ const b = document.querySelector('#svcRes .svc-op[onclick]'); if(b){ e.preventDefault(); b.focus() } }
+}
+function irAServicio(id){ location.href = '/reservar?svc=' + encodeURIComponent(id) }
+document.addEventListener('click', e => { if(!e.target.closest('.svc-buscar')){ const c = document.getElementById('svcRes'); if(c) c.classList.remove('show') } })
+
 /* ── Buscar fecha ──
    La tira de días es larga y para llegar a una fecha lejana había que
    recorrerla entera (Luis, 28-nov). El botón abre el calendario del
@@ -886,7 +930,9 @@ async function init(){
     config = (cfg && cfg[0]) || {}
     profesionales = pros || []
 
-    const hoy = new Date(), fin = new Date(); fin.setDate(fin.getDate()+14)
+    /* las citas de todos los días que se ofrecen: antes eran 14 fijos y,
+       con más días abiertos, los últimos salían libres aunque estuvieran tomados */
+    const hoy = new Date(), fin = new Date(); fin.setDate(fin.getDate() + diasQueSeOfrecen())
     citas = await supabase.fetch('public_busy', { filters: `appt_date=gte.${iso(hoy)}&appt_date=lte.${iso(fin)}` }) || []
 
     if(!profesionales.length){ body.innerHTML = '<p class="empty">Por ahora no hay horas publicadas. Escríbenos por WhatsApp y te ayudamos.</p>'; return }
