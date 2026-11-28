@@ -3977,7 +3977,10 @@ details.ff-sec .ff-campo{padding:0 14px 12px}
     <div class="view-inner" style="max-width:1600px">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:6px">
         <h2 style="font-family:'Playfair Display',serif;font-size:1.4rem;margin:0">Fichas pendientes</h2>
-        <button class="btn-download" onclick="exportRepFichas()">⬇ Descargar</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn-download" onclick="abrirConfigFichas()">☑ Qué servicios piden ficha</button>
+          <button class="btn-download" onclick="exportRepFichas()">⬇ Descargar</button>
+        </div>
       </div>
       <p class="rem-note" style="margin:0 0 14px">Cada atención en <strong>Asiste</strong> debe quedar con su ficha: todos los datos de la cita (los comentarios son opcionales) y, si el servicio lo pide, las fotos de antes y después.
         Qué pide cada servicio se marca al final de esta página o en <strong>Administración → Servicios → (servicio) → pestaña Ficha</strong>.</p>
@@ -4002,7 +4005,7 @@ details.ff-sec .ff-campo{padding:0 14px 12px}
       <div class="inv-local">
         <div id="rfTabla"><div class="empty-state">Cargando…</div></div>
       </div>
-      <details class="fbox" style="margin-top:18px"><summary style="cursor:pointer;font-weight:600">Qué pide cada servicio (ficha y fotos)</summary>
+      <details class="fbox" id="rfConfig" style="margin-top:18px"><summary style="cursor:pointer;font-weight:600">☑ Qué servicios piden ficha (y fotos)</summary>
         <div id="rfConfigBody"></div></details>
     </div>
   </div>
@@ -6985,13 +6988,46 @@ function renderConfigFichas(){
   state.services.forEach(s => { (byCat[s.cat] = byCat[s.cat] || []).push(s) })
   const ck = (s, campo, on, apagado) => `<input type="checkbox" ${on ? 'checked' : ''} ${puede && !apagado ? '' : 'disabled'}
     onchange="cambiarReglaFicha('${esc(s.id)}','${campo}',this.checked)" style="width:18px;height:18px">`
-  box.innerHTML = `<p class="rem-note" style="margin:10px 0">${puede ? 'Se guarda al marcar. ' : 'Solo administración puede cambiarlo. '}Lo mismo está en <strong>Administración → Servicios → (servicio) → pestaña Ficha</strong>.</p>
+  rfCats = Object.keys(byCat)
+  /* casilla de la categoría: marca o desmarca todos sus servicios de una vez */
+  const ckCat = (cat, list, campo) => {
+    const vals = list.map(s => { const m = svcMetaOf(s.id); return campo === 'ficha' ? !m.sinFicha : (!!m[campo] && !m.sinFicha) })
+    const todos = vals.every(Boolean), alguno = vals.some(Boolean)
+    return `<label style="display:inline-flex;gap:5px;align-items:center;font-weight:400;font-size:.74rem;text-transform:none;letter-spacing:0;margin:0">
+      <input type="checkbox" ${todos ? 'checked' : ''} ${puede ? '' : 'disabled'} data-mixto="${!todos && alguno ? 1 : ''}"
+      onchange="cambiarReglaFichaCat(${rfCats.indexOf(cat)},'${campo}',this.checked)" style="width:16px;height:16px"> todos</label>` }
+  box.innerHTML = `<p class="rem-note" style="margin:10px 0">${puede ? 'Se guarda al marcar. Si un servicio no pide ficha (por ejemplo, manicure), desmárcalo en <strong>Pide ficha</strong> y deja de aparecer en el aviso. La casilla <strong>todos</strong> de cada categoría marca o desmarca la categoría completa. ' : 'Solo administración puede cambiarlo. '}Lo mismo está en <strong>Administración → Servicios → (servicio) → pestaña Ficha</strong>.</p>
     <div style="overflow-x:auto"><table class="ctbl"><thead><tr><th>Servicio</th><th style="text-align:center">Pide ficha</th><th style="text-align:center">Foto de antes</th><th style="text-align:center">Foto de después</th></tr></thead>
-    <tbody>${Object.entries(byCat).map(([cat, list]) => `<tr><td colspan="4" style="font-weight:700;background:var(--cream-2,#f6f1e8)">${esc(cat)}</td></tr>` +
+    <tbody>${Object.entries(byCat).map(([cat, list]) => `<tr style="background:var(--cream-2,#f6f1e8)"><td style="font-weight:700">${esc(cat)}</td>
+      <td style="text-align:center">${ckCat(cat, list, 'ficha')}</td><td style="text-align:center">${ckCat(cat, list, 'fotoAntes')}</td><td style="text-align:center">${ckCat(cat, list, 'fotoDespues')}</td></tr>` +
       list.map(s => { const m = svcMetaOf(s.id)
         return `<tr><td>${esc(s.name)}</td><td style="text-align:center">${ck(s, 'ficha', !m.sinFicha)}</td>
           <td style="text-align:center">${ck(s, 'fotoAntes', !!m.fotoAntes && !m.sinFicha, m.sinFicha)}</td>
           <td style="text-align:center">${ck(s, 'fotoDespues', !!m.fotoDespues && !m.sinFicha, m.sinFicha)}</td></tr>` }).join('')).join('')}</tbody></table></div>`
+  box.querySelectorAll('input[data-mixto="1"]').forEach(i => { i.indeterminate = true })
+}
+/* el botón de arriba: abre la tabla de servicios y baja hasta ella */
+function abrirConfigFichas(){
+  const d = document.getElementById('rfConfig'); if(!d) return
+  d.open = true
+  renderConfigFichas()
+  d.scrollIntoView({ behavior:'smooth', block:'start' })
+}
+var rfCats = []
+async function cambiarReglaFichaCat(i, campo, on){
+  if(!isAdmin()) return
+  const cat = rfCats[i]
+  const list = state.services.filter(s => s.cat === cat)
+  if(!list.length) return
+  list.forEach(s => {
+    const m = svcMeta[s.id] = { ...(svcMeta[s.id] || {}) }
+    if(campo === 'ficha') m.sinFicha = !on
+    else m[campo] = on
+  })
+  if(!await persistSvcExtras()){ toast('No se pudo guardar', 'error'); return }
+  toast(cat + ': ' + (campo === 'ficha' ? (on ? 'pide ficha' : 'no pide ficha') : (on ? 'pide la foto' : 'no pide la foto')), 'success')
+  renderConfigFichas()
+  renderRepFichas(true)
 }
 async function cambiarReglaFicha(id, campo, on){
   if(!isAdmin()) return
