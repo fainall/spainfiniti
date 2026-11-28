@@ -23,7 +23,14 @@ body{font-family:'Montserrat',sans-serif;background:#F5F2EC;color:var(--dark);pa
 .svc-price{font-weight:700;color:var(--gold-d)}
 .sp-tag{display:inline-block;background:#e4f7ec;color:#1f7a4c;font-size:.68rem;font-weight:700;padding:3px 9px;border-radius:20px;margin-top:8px}
 h3{font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mid);margin:22px 0 10px}
-.days{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}
+.days{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;position:relative;scroll-behavior:smooth}
+/* buscar una fecha sin recorrer toda la tira (pedido de Luis, 28-nov) */
+.dias-head{display:flex;align-items:center;justify-content:space-between;gap:10px;position:relative;margin:22px 0 10px}
+.dias-head h3{margin:0}
+.buscar-fecha{border:1px solid var(--gold);background:#fff;color:var(--gold-d);border-radius:20px;padding:7px 14px;font-family:inherit;font-size:.78rem;font-weight:700;cursor:pointer;white-space:nowrap}
+.buscar-fecha:hover{background:var(--gold);color:#fff}
+#buscaFecha{position:absolute;right:0;top:100%;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
+.busca-nota{background:var(--cream);border:1px solid var(--border);border-radius:10px;padding:9px 12px;font-size:.8rem;color:var(--mid);margin:0 0 10px}
 .day{flex:0 0 auto;min-width:64px;border:1px solid var(--border);border-radius:12px;padding:10px 6px;text-align:center;cursor:pointer;background:#fff;transition:.15s}
 .day:hover{border-color:var(--gold)}
 .day.on{background:var(--gold);border-color:var(--gold);color:#fff}
@@ -509,7 +516,12 @@ function diasQueSeOfrecen(){
 
 function pintarDias(){
   const hoy = new Date(); hoy.setHours(0,0,0,0)
-  let html = '<h3>Elige el día</h3><div class="days">'
+  const ultimo = new Date(hoy); ultimo.setDate(ultimo.getDate() + diasQueSeOfrecen() - 1)
+  let html = `<div class="dias-head"><h3>Elige el día</h3>
+    <button type="button" class="buscar-fecha" onclick="abrirBuscarFecha()">🔍 Buscar fecha</button>
+    <input type="date" id="buscaFecha" min="${iso(hoy)}" max="${iso(ultimo)}" value="${fechaSel || ''}" onchange="buscarFecha(this.value)" tabindex="-1" aria-label="Buscar fecha"></div>`
+    + (notaBusqueda ? `<p class="busca-nota">${esc(notaBusqueda)}</p>` : '')
+    + '<div class="days">'
   for(let i=0;i<diasQueSeOfrecen();i++){
     const d = new Date(hoy); d.setDate(d.getDate()+i)
     const f = iso(d)
@@ -602,6 +614,7 @@ function render(){
     ${pintarProfesionales()}
     ${pintarHoras()}
     ${pintarFormulario()}`
+  centrarDiaElegido()
 }
 /* deja elegido el dia en curso; si a hoy ya no le quedan horas, el
    primero que tenga, para que la lista no aparezca toda apagada */
@@ -613,7 +626,41 @@ function elegirPrimerDiaConHoras(){
     if(horasLibres(f).length){ fechaSel = f; return }
   }
 }
-function elegirDia(f){ fechaSel = f; horaSel = null; render() }
+function elegirDia(f){ fechaSel = f; horaSel = null; notaBusqueda = ''; render() }
+/* ── Buscar fecha ──
+   La tira de días es larga y para llegar a una fecha lejana había que
+   recorrerla entera (Luis, 28-nov). El botón abre el calendario del
+   teléfono o del computador; si ese día ya no tiene horas, se muestra el
+   siguiente que sí tenga. */
+var notaBusqueda = ''   // var: se lee al pintar, aunque se pinte antes de llegar aquí
+function abrirBuscarFecha(){
+  const i = document.getElementById('buscaFecha'); if(!i) return
+  try{ i.showPicker() }catch(e){ i.style.pointerEvents = 'auto'; i.focus(); i.click() }
+}
+function buscarFecha(f){
+  if(!f) return
+  const hoy = new Date(); hoy.setHours(0,0,0,0)
+  const n = diasQueSeOfrecen()
+  const ultimo = new Date(hoy); ultimo.setDate(ultimo.getDate() + n - 1)
+  if(f < iso(hoy)){ notaBusqueda = 'Esa fecha ya pasó. Elige un día desde hoy.'; render(); return }
+  if(f > iso(ultimo)){ notaBusqueda = 'Por ahora se puede reservar hasta el ' + fechaLarga(iso(ultimo)) + '.'; render(); return }
+  let elegido = null
+  for(let d = new Date(f + 'T00:00:00'); d <= ultimo; d.setDate(d.getDate() + 1)){
+    if(horasLibres(iso(d)).length){ elegido = iso(d); break }
+  }
+  if(!elegido){ notaBusqueda = 'Desde el ' + fechaLarga(f) + ' ya no quedan horas para este servicio.'; render(); return }
+  notaBusqueda = elegido === f ? '' : 'El ' + fechaLarga(f) + ' no quedan horas. Te mostramos el ' + fechaLarga(elegido) + ', el siguiente día con horas.'
+  fechaSel = elegido; horaSel = null
+  render()
+}
+/* el día elegido queda a la vista en la tira (antes volvía al comienzo al redibujar) */
+function centrarDiaElegido(){
+  const c = document.querySelector('.days'), d = c && c.querySelector('.day.on')
+  if(!c || !d) return
+  c.style.scrollBehavior = 'auto'
+  c.scrollLeft = Math.max(0, d.offsetLeft - (c.clientWidth - d.offsetWidth) / 2)
+  c.style.scrollBehavior = ''
+}
 function elegirHora(h){
   horaSel = h; render()
   const primero = document.getElementById('nombre') || document.getElementById('fono') || document.getElementById('nota')
