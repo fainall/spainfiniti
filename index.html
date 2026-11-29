@@ -2169,7 +2169,7 @@
         <div class="review-stars">${'★'.repeat(Math.round(r.rating))}${'☆'.repeat(5 - Math.round(r.rating))}</div>
         <p class="review-text">${escHtml(r.text)}</p>
       </div>`).join('')
-    grid.querySelectorAll('.fu').forEach(el => el.classList.add('active'))
+    grid.querySelectorAll('.fu').forEach(el => el.classList.add('vis'))   // 'vis' es la que las muestra (con 'active' quedaban invisibles)
 
     if (data.rating) {
       const p = document.querySelector('.reviews-sec .sec-header p strong')
