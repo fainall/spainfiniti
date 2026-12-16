@@ -6814,6 +6814,13 @@ function revisarFicha(rec, regla){
 /* cada atención en "Asiste" del periodo (que ya terminó), con lo que le falta */
 async function calcularFichasPend(desde, hasta, profId){
   if(!plantillas.length || errorPlantillas) await cargarPlantillas()
+  /* qué pide cada servicio, recién leído: un panel abierto todo el día no se entera
+     de lo que se marcó en otro (sin esto el aviso esperaba a recargar la página) */
+  try{
+    const f = await supabase.fetch('bot_config', { select:'svc_meta', filters:'id=eq.1' })
+    if(f && f[0] && f[0].svc_meta){ const junto = { ...f[0].svc_meta }
+      svcMetaCambiados.forEach(id => { if(svcMeta[id]) junto[id] = svcMeta[id] }); svcMeta = junto }
+  }catch(e){ console.warn('svc_meta:', e.message) }
   const ahora = new Date(), hoy = isoDate(ahora), hhmm = ahora.toTimeString().slice(0,5)
   let filtro = 'status=eq.attending&appt_date=gte.' + desde + '&appt_date=lte.' + hasta
   if(profId) filtro += '&professional_id=eq.' + encodeURIComponent(profId)
@@ -7021,6 +7028,7 @@ async function cambiarReglaFichaCat(i, campo, on){
   if(!list.length) return
   list.forEach(s => {
     const m = svcMeta[s.id] = { ...(svcMeta[s.id] || {}) }
+    svcMetaCambiados.add(s.id)
     if(campo === 'ficha') m.sinFicha = !on
     else m[campo] = on
   })
@@ -7032,6 +7040,7 @@ async function cambiarReglaFichaCat(i, campo, on){
 async function cambiarReglaFicha(id, campo, on){
   if(!isAdmin()) return
   const m = svcMeta[id] = { ...(svcMeta[id] || {}) }
+  svcMetaCambiados.add(id)
   if(campo === 'ficha') m.sinFicha = !on
   else m[campo] = on
   if(!await persistSvcExtras()){ toast('No se pudo guardar', 'error'); return }
@@ -15170,12 +15179,24 @@ function loadSvcExtras(){
   if(botCfg && botCfg.svc_packages) svcPackages=botCfg.svc_packages
   if(botCfg && botCfg.svc_meta) svcMeta=botCfg.svc_meta
 }
+/* Qué servicios cambió este navegador. Al guardar se lee lo que hay en la base y
+   solo se reemplazan esos: antes se subía la lista entera que este navegador tenía
+   en memoria, y un panel abierto hace días borraba lo marcado después en otro
+   (así se perdieron las fotos de antes y después exigidas, reporte de Luis 16-dic). */
+let svcMetaCambiados = new Set()
 async function persistSvcExtras(){
+  try{
+    const f = await supabase.fetch('bot_config', { select:'svc_meta', filters:'id=eq.1' })
+    const actual = (f && f[0] && f[0].svc_meta) || {}
+    const junto = { ...actual }
+    svcMetaCambiados.forEach(id => { if(svcMeta[id]) junto[id] = svcMeta[id] })
+    svcMeta = junto
+  }catch(e){ console.warn('svc_meta:', e.message); return false }
   localStorage.setItem('spa_svc_classes',JSON.stringify(svcClasses))
   localStorage.setItem('spa_svc_packages',JSON.stringify(svcPackages))
   localStorage.setItem('spa_svc_meta',JSON.stringify(svcMeta))
   try{ await supabase.update('bot_config','1',{svc_classes:svcClasses, svc_packages:svcPackages, svc_meta:svcMeta})
-    botCfg.svc_classes=svcClasses; botCfg.svc_packages=svcPackages; botCfg.svc_meta=svcMeta; return true }
+    botCfg.svc_classes=svcClasses; botCfg.svc_packages=svcPackages; botCfg.svc_meta=svcMeta; svcMetaCambiados.clear(); return true }
   catch(e){ return false }
 }
 function svcMetaOf(id){ return svcMeta[id] || {} }
@@ -15512,7 +15533,7 @@ async function saveSvc(){
     if(id) await supabase.update('services',id,row)
     else { sid=slugify(name)+'-'+Date.now().toString(36).slice(-4)
       await supabase.insert('services',{ ...row, id:sid, sort_order:999 }) }
-    svcMeta[sid]=meta
+    svcMeta[sid]=meta; svcMetaCambiados.add(sid)
     await persistSvcExtras()
     await sincronizarRecursos(name, [...document.querySelectorAll('#svcResList input:checked')].map(c=>c.value))
     await reloadServices()
