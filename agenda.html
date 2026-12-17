@@ -1691,6 +1691,9 @@ body.con-ficha-barra{padding-bottom:64px}
 .ff-quitar{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:none;
   background:var(--red);color:#fff;font-size:.7rem;line-height:1;cursor:pointer}
 .ff-subiendo{font-size:.76rem;color:var(--mid)}
+.ff-editar{position:absolute;bottom:-6px;right:-6px;width:28px;height:28px;border-radius:50%;border:1px solid var(--border);
+  background:#fff;font-size:.8rem;line-height:1;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.18);padding:0}
+.ff-editada{position:absolute;top:4px;left:4px;background:rgba(0,0,0,.6);color:#fff;font-size:.6rem;padding:1px 5px;border-radius:6px;pointer-events:none}
 
 /* línea de la hora actual, cruzando el día de hoy */
 .now-line{position:absolute;left:0;right:0;height:2px;background:var(--red);z-index:4;pointer-events:none}
@@ -1860,7 +1863,9 @@ details.ff-sec .ff-campo{padding:0 14px 12px}
   body.imprimiendo-ficha .ff-volver,
   body.imprimiendo-ficha .ff-acciones,
   body.imprimiendo-ficha .modal-actions,
-  body.imprimiendo-ficha .ff-quitar{display:none}
+  body.imprimiendo-ficha .ff-quitar,
+  body.imprimiendo-ficha .ff-editar,
+  body.imprimiendo-ficha .ff-original{display:none}
   /* nada se parte por la mitad entre dos hojas */
   body.imprimiendo-ficha details.ff-sec{break-inside:avoid;border:1px solid #ddd}
   body.imprimiendo-ficha .ff-campo{break-inside:avoid}
@@ -4742,6 +4747,7 @@ details.ff-sec .ff-campo{padding:0 14px 12px}
 <script>window.CATALOGO_INTERNO = true   /* la agenda tambien ve las categorias internas */</script>
 <script src="/supabase-client.js?v=21"></script>
 <script src="/data.js?v=7"></script>
+<script src="/editor-fotos.js?v=4"></script>
 <script>
 /* Ya no hay contraseñas en el código: se entra con cuenta (Supabase Auth) */
 const COLORS = ['#C5A467','#C27B8A','#6B8E7F','#5B7DB1','#B06B9E','#D08B4F','#7A9E5B','#4FA3A3']
@@ -12541,7 +12547,10 @@ function formularioFicha(tpl, datos, soloLectura){
               ? `<div class="ff-galeria">${urls.map((u,n)=>`<figure>
                   <a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy" /></a>
                   <figcaption><a href="${esc(u)}" class="ff-descargar"
-                    onclick="event.preventDefault(); guardarArchivo(this.href, nombreFotoFicha(${JSON.stringify(f.label||'foto').replace(/"/g,'&quot;')}, ${n}))">⬇ Descargar</a></figcaption>
+                    onclick="event.preventDefault(); guardarArchivo(this.href, nombreFotoFicha(${JSON.stringify(f.label||'foto').replace(/"/g,'&quot;')}, ${n}))">⬇ Descargar</a>${
+                    d._originales && d._originales[u] ? (isAdmin()
+                      ? ` · <a href="${esc(d._originales[u])}" class="ff-original" target="_blank" rel="noopener" title="La foto tal como se tomó, antes de editarla">Ver original</a>`
+                      : ' · <span class="ff-original">editada</span>') : ''}</figcaption>
                 </figure>`).join('')}</div>`
               : '<div class="ff-valor">Sin fotos</div>'
           } else {
@@ -12561,9 +12570,7 @@ function formularioFicha(tpl, datos, soloLectura){
         else if(f.type==='archivo'){
           const urls = Array.isArray(v) ? v : (v ? [v] : [])
           campo = `<div class="ff-fotos" data-fk="${k}" data-urls='${JSON.stringify(urls)}'>
-            <div class="ff-miniaturas">${urls.map((u,n)=>`<span class="ff-mini">
-              <a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" /></a>
-              ${puedeQuitarFoto(k, u) ? `<button class="ff-quitar" title="Quitar" onclick="quitarFotoFicha('${k}',${n})">✕</button>` : ''}</span>`).join('')}</div>
+            <div class="ff-miniaturas">${urls.map((u,n)=>miniFotoFicha(k, u, n)).join('')}</div>
             <button class="btn-g ff-camara" onclick="document.getElementById('cam-${k}').click()">📷 Tomar foto</button>
             <button class="btn-g" onclick="document.getElementById('file-${k}').click()">🖼 Subir foto</button>
             <input type="file" id="cam-${k}" accept="image/*" capture="environment" style="display:none" onchange="subirFotoFicha('${k}',this)" />
@@ -12685,9 +12692,72 @@ function pintarFotosFicha(clave){
   const caja = document.querySelector('.ff-fotos[data-fk="' + clave + '"]')
   if(!caja) return
   const urls = JSON.parse(caja.dataset.urls || '[]')
-  caja.querySelector('.ff-miniaturas').innerHTML = urls.map((u, n) =>
-    '<span class="ff-mini"><a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" /></a>' +
-    (puedeQuitarFoto(clave, u) ? '<button class="ff-quitar" title="Quitar" onclick="quitarFotoFicha(\'' + clave + '\',' + n + ')">✕</button>' : '') + '</span>').join('')
+  caja.querySelector('.ff-miniaturas').innerHTML = urls.map((u, n) => miniFotoFicha(clave, u, n)).join('')
+}
+function miniFotoFicha(clave, u, n){
+  const editada = fichaEdit && fichaEdit.originales && fichaEdit.originales[u]
+  return '<span class="ff-mini"><a href="' + esc(u) + '" target="_blank" rel="noopener"><img src="' + esc(u) + '" alt="" /></a>' +
+    (editada ? '<span class="ff-editada">editada</span>' : '') +
+    (puedeQuitarFoto(clave, u) ? '<button class="ff-quitar" title="Quitar" onclick="quitarFotoFicha(\'' + clave + '\',' + n + ')">✕</button>' : '') +
+    '<button class="ff-editar" title="Editar: recortar, girar, dibujar o poner una nota" onclick="editarFotoFicha(\'' + clave + '\',' + n + ')">✏️</button></span>'
+}
+
+/* ── Editar una foto de la ficha (editor-fotos.js; pedido de Luis, 17-dic) ──
+   La editada se sube como archivo nuevo y reemplaza a la otra en la ficha.
+   La original no se borra: queda anotada en data._originales
+   ({ url editada: url original }) y solo administración la ve, con
+   «Ver original» al leer la ficha. Si se edita otra vez, se sigue apuntando
+   a la primera original. */
+let editandoFoto = false
+async function editarFotoFicha(clave, n){
+  if(editandoFoto || typeof editarFoto !== 'function') return
+  const caja = document.querySelector('.ff-fotos[data-fk="' + clave + '"]')
+  if(!caja || !fichaEdit) return
+  const urls = JSON.parse(caja.dataset.urls || '[]'), url = urls[n]
+  if(!url) return
+  const etiqueta = ((caja.closest('.ff-campo') || {}).querySelector ? caja.closest('.ff-campo').querySelector('label') : null)
+  editandoFoto = true
+  try{
+    const blob = await editarFoto(url, { titulo: etiqueta ? etiqueta.textContent.replace('*','').trim() : 'Editar foto' })
+    if(!blob) return
+    const aviso = document.getElementById('sub-' + clave)
+    if(aviso) aviso.textContent = 'Guardando la foto editada…'
+    if(!await sesionLista()){ toast('Tu sesión caducó. Vuelve a entrar y reintenta.', 'error'); if(aviso) aviso.textContent = ''; return }
+    /* misma carpeta que la original; el nombre parte con su hora para que la Evolución la ordene igual */
+    const ruta = decodeURIComponent(String(url).split('/object/public/fichas/')[1] || '')
+    const carpeta = ruta.includes('/') ? ruta.slice(0, ruta.lastIndexOf('/')) : (cdCliente ? cdCliente.id : 'sin-cliente')
+    const nombre = carpeta + '/' + (momentoFoto(url) || Date.now()) + '-' + Date.now() + '.jpg'
+    const nueva = await subirArchivoFichas(nombre, blob)
+    if(!fichaEdit.originales) fichaEdit.originales = {}
+    const original = fichaEdit.originales[url] || url
+    delete fichaEdit.originales[url]
+    fichaEdit.originales[nueva] = original
+    /* la caja pudo repintarse mientras se editaba: se vuelve a leer */
+    const caja2 = document.querySelector('.ff-fotos[data-fk="' + clave + '"]') || caja
+    const lista = JSON.parse(caja2.dataset.urls || '[]')
+    const i = lista.indexOf(url)
+    if(i >= 0) lista[i] = nueva; else lista.push(nueva)
+    caja2.dataset.urls = JSON.stringify(lista)
+    pintarFotosFicha(clave)
+    if(aviso) aviso.textContent = ''
+    toast('Foto editada. Toca «Guardar ficha» para que quede guardada.', 'success')
+  }catch(e){
+    console.error(e)
+    toast('No se pudo guardar la foto editada — ' + String(e.message || '').slice(0, 90), 'error')
+    const aviso = document.getElementById('sub-' + clave); if(aviso) aviso.textContent = ''
+  }finally{ editandoFoto = false }
+}
+/* sube un archivo al bucket de fichas y devuelve su dirección pública */
+async function subirArchivoFichas(nombre, blob){
+  const enviar = () => fetch(SUPABASE_URL + '/storage/v1/object/fichas/' + nombre, {
+    method: 'POST',
+    headers: { Authorization: supaAuthHeader(), apikey: SUPABASE_ANON_KEY, 'Content-Type': 'image/jpeg' },
+    body: blob
+  })
+  let r = await enviar()
+  if(r.status === 401 || r.status === 403){ await supaAuth.ensureFresh(); r = await enviar() }
+  if(!r.ok) throw new Error(await r.text())
+  return SUPABASE_URL + '/storage/v1/object/public/fichas/' + nombre
 }
 
 function quitarFotoFicha(clave, indice){
@@ -12815,7 +12885,8 @@ function openFichaCliente(recordId, templateId, modo){
               plantillas.find(t=>t.id===(fichasCliente.find(r=>r.id===recordId)||{}).template_id)
   const rec = recordId ? fichasCliente.find(r=>r.id===recordId) : null
   if(!tpl && !rec){ toast('No encuentro esa ficha','error'); return }
-  fichaEdit = { id: rec ? rec.id : null, template: tpl, record: rec }
+  fichaEdit = { id: rec ? rec.id : null, template: tpl, record: rec,
+    originales: { ...((rec && rec.data && rec.data._originales) || {}) } }
   fichaModo = modo || (rec ? 'ver' : 'editar')
   pintarFicha()
   openModal('ffModal')
@@ -12898,6 +12969,10 @@ async function saveFichaCliente(){
   if(!fichaEdit || !cdCliente) return
   const tpl = fichaEdit.template
   const data = leerFicha()
+  const enUso = new Set([].concat(...Object.values(data).map(v => Array.isArray(v) ? v : [v])).filter(x => typeof x === 'string'))
+  const originales = {}
+  Object.entries(fichaEdit.originales || {}).forEach(([editada, orig]) => { if(enUso.has(editada)) originales[editada] = orig })
+  if(Object.keys(originales).length) data._originales = originales
   /* comprobar las obligatorias */
   if(tpl){
     for(let i=0;i<(tpl.sections||[]).length;i++)

@@ -39,6 +39,7 @@ for ($o = 0; $o < 50000; $o += 1000) {
     if ($c !== 200 || !is_array($filas)) responder(500, ['error' => 'No se pudieron leer las fichas']);
     foreach ($filas as $r) {
         $d = is_string($r['data']) ? (json_decode($r['data'], true) ?: []) : ($r['data'] ?: []);
+        unset($d['_originales']);   // las fotos antes de editarlas: solo para administración
         $fotos = [];
         array_walk_recursive($d, function ($v) use (&$fotos, $esFoto) { if ($esFoto($v)) $fotos[] = $v; });
         if (!$fotos || empty($r['client_id'])) continue;
