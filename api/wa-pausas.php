@@ -87,7 +87,11 @@ function wa_es_prueba($tel) {
 /* ══ Historial de cada chat, para verlo e intervenir desde el panel ══
    Un archivo por numero: bot-sessions/chat-56912345678.json, con los ultimos
    400 mensajes. quien = cliente | asistente | equipo (celular) | panel. */
-function wa_chat_archivo($tel) { return __DIR__ . '/bot-sessions/chat-' . wa_tel($tel) . '.json'; }
+function wa_chat_archivo($tel) {
+    /* los chats de Instagram se guardan como chat-ig-<id>.json (ver ig-lib.php) */
+    if (strncmp((string)$tel, 'ig', 2) === 0) return __DIR__ . '/bot-sessions/chat-ig-' . preg_replace('/\D/', '', (string)$tel) . '.json';
+    return __DIR__ . '/bot-sessions/chat-' . wa_tel($tel) . '.json';
+}
 
 /* WhatsApp acepta el mensaje al enviarlo, pero a veces avisa segundos después
    que no lo pudo entregar ("failed"). Antes el panel lo mostraba como enviado y

@@ -227,14 +227,22 @@ if (wa_es_equipo($cfg, $from)) {
     if ($i !== null) {
         $c = wa_consulta_responder($i, $text);
         $paraCliente = "Ya lo confirmé con el equipo 😊\n\n" . trim($text);
-        $okCli = $c && wa_enviar_texto($cfg, $c['cliente'], $paraCliente);
-        if ($c) {
+        /* si el cliente escribió por Instagram, la respuesta vuelve por Instagram */
+        $porIg = $c && strncmp((string)$c['cliente'], 'ig', 2) === 0;
+        if ($porIg) require_once __DIR__ . '/ig-lib.php';
+        $okCli = $c && ($porIg ? ig_enviar_texto($cfg, substr($c['cliente'], 2), $paraCliente) : wa_enviar_texto($cfg, $c['cliente'], $paraCliente));
+        if ($c && $porIg) {
+            ig_log(substr($c['cliente'], 2), 'asistente', $paraCliente, $okCli ? (is_string($okCli) ? ['id' => $okCli] : []) : ['error' => 'No se pudo enviar']);
+            ig_contexto_agregar(substr($c['cliente'], 2), 'assistant', $paraCliente);
+        } elseif ($c) {
             /* el mensaje de Luis ya quedó en su chat más arriba */
             wa_log($c['cliente'], 'asistente', $paraCliente, $okCli ? (is_string($okCli) ? ['id' => $okCli] : []) : ['error' => 'No se pudo enviar']);
             wa_contexto_agregar($c['cliente'], 'assistant', $paraCliente);
+        }
+        if ($c) {
             wa_enviar_texto($cfg, $from, $okCli
                 ? '¡Gracias! Se lo pasé al cliente y me quedo con la respuesta para la próxima 🙌'
-                : 'Gracias, la guardé, pero no pude escribirle al cliente (pasaron más de 24 horas desde su último mensaje). Habría que escribirle desde el celular.');
+                : 'Gracias, la guardé, pero no pude escribirle al cliente (pasaron más de 24 horas desde su último mensaje). Habría que escribirle desde ' . ($porIg ? 'la app de Instagram.' : 'el celular.'));
         }
         echo 'ok'; exit;
     }

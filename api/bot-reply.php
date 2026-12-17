@@ -568,6 +568,27 @@ $input = json_decode(file_get_contents('php://input'), true);
 /* el teléfono solo lo aporta el webhook, que lo lee del mensaje de Meta */
 $phone = $esWebhook ? preg_replace('/\D/', '', (string)($input['phone'] ?? '')) : '';
 
+/* ── Instagram (pedido de Luis, 17-dic) ──
+   Meta no entrega el teléfono: el webhook de Instagram manda el que el cliente
+   ya dio antes (o nada) y Mariet lo pide con save_phone antes de agendar. Como
+   ese número lo escribe el cliente y nadie lo verifica, por Instagram no se
+   muestran datos de la ficha ni se cambian, confirman o anulan horas ya
+   agendadas: eso sigue siendo por WhatsApp, donde el número es real. */
+$canal = ($esWebhook && ($input['canal'] ?? '') === 'instagram') ? 'instagram' : 'whatsapp';
+$igId = $canal === 'instagram' ? preg_replace('/\D/', '', (string)($input['ig_id'] ?? '')) : '';
+$telGuardado = '';
+if ($canal === 'instagram') {
+    $tools = array_values(array_filter($tools, fn($t) => !in_array($t['function']['name'], ['cancel_booking', 'confirm_booking'], true)));
+    foreach ($tools as $iT => $t) {
+        unset($tools[$iT]['function']['parameters']['properties']['replace_date'], $tools[$iT]['function']['parameters']['properties']['replace_time']);
+    }
+    $tools[] = ['type'=>'function','function'=>['name'=>'save_phone','description'=>'Guarda el celular que el cliente te dio por Instagram. Llámala apenas te lo diga; sin esto create_booking no funciona.',
+      'parameters'=>['type'=>'object','properties'=>[
+        'telefono'=>['type'=>'string','description'=>'El celular tal como lo escribió, por ejemplo 9 1234 5678 o +56912345678']
+      ],'required'=>['telefono']]]];
+}
+function canal_txt() { return ($GLOBALS['canal'] ?? '') === 'instagram' ? 'Instagram' : 'WhatsApp'; }
+
 /* ¿el profesional tiene asignado ese servicio? (Administración → Profesionales) */
 function prof_hace_servicio($profId, $serviceName) {
     global $bot;
@@ -770,7 +791,7 @@ function ficha_de_cliente($nombre, $telefono, $correo) {
                 /* ¿ya hay una ficha con ese teléfono y ese primer nombre? */
                 foreach ($hay as $otro) if ($pn($otro['name'] ?? '') === $pn($nombre)) return $otro['id'];
                 $nuevo = supa('POST', 'clients', ['name' => trim($nombre), 'phone' => $telefono, 'email' => $correo ?: null,
-                                                  'notes' => 'Creado por el asistente de WhatsApp (mismo teléfono que ' . ($c['name'] ?? '') . ')']);
+                                                  'notes' => 'Creado por el asistente de ' . canal_txt() . ' (mismo teléfono que ' . ($c['name'] ?? '') . ')']);
                 return (is_array($nuevo) && count($nuevo) && !empty($nuevo[0]['id'])) ? $nuevo[0]['id'] : $c['id'];
             }
             if (nombre_generico($c['name'] ?? '') && !nombre_generico($nombre)) {
@@ -788,7 +809,7 @@ function ficha_de_cliente($nombre, $telefono, $correo) {
         'name'  => trim($nombre),
         'phone' => $telefono,
         'email' => $correo ?: null,
-        'notes' => 'Creado por el asistente de WhatsApp',
+        'notes' => 'Creado por el asistente de ' . canal_txt(),
     ]);
     return (is_array($nuevo) && count($nuevo) && !empty($nuevo[0]['id'])) ? $nuevo[0]['id'] : null;
 }
@@ -946,8 +967,8 @@ function plazo_mal($texto, $fraseEntera = false) {
 }
 
 function do_ask_team($args) {
-    global $cfg, $phone, $clienteConocido, $esWebhook;
-    if (!$esWebhook || $phone === '') return ['ok'=>false, 'reason'=>'esto solo funciona en una conversación real de WhatsApp'];
+    global $cfg, $phone, $clienteConocido, $esWebhook, $igId, $input;
+    if (!$esWebhook || ($phone === '' && $igId === '')) return ['ok'=>false, 'reason'=>'esto solo funciona en una conversación real de WhatsApp o Instagram'];
     /* no se consulta una "excepción" para una fecha que ya está dentro del plazo */
     if ($f = plazo_mal($args['pregunta'] ?? '', true))
         return ['ok'=>false, 'reason'=>'NO consultado: el ' . dia_es($f) . ' está DENTRO del plazo (se agenda hasta el ' . dia_es(tope_visible()) . ' inclusive). No hace falta excepción: consulta la disponibilidad con check_availability o free_slots y agéndalo tú.'];
@@ -956,10 +977,29 @@ function do_ask_team($args) {
        salieron cuatro consultas por el valor del ácido nítrico) */
     if (preg_match('/\b(precio|valor|cu[aá]nto (cuesta|sale|vale)|duraci[oó]n|cu[aá]nto dura)\b/iu', (string)($args['pregunta'] ?? '')))
         return ['ok'=>false, 'reason'=>'NO consultado: los precios y las duraciones están en el catálogo de estas instrucciones; respóndelo con eso. Si el servicio no aparece en el catálogo, ofrece la evaluación podológica.'];
-    $r = wa_consultar_al_equipo($cfg, $args['pregunta'] ?? '', $phone, $clienteConocido['nombre'] ?? '');
+    /* por Instagram la respuesta del equipo vuelve por Instagram (wa-webhook.php) */
+    $r = $igId !== ''
+        ? wa_consultar_al_equipo($cfg, $args['pregunta'] ?? '', 'ig' . $igId, '', '', ['canal' => 'instagram', 'usuario' => (string)($input['ig_usuario'] ?? ''), 'telefono' => $phone])
+        : wa_consultar_al_equipo($cfg, $args['pregunta'] ?? '', $phone, $clienteConocido['nombre'] ?? '');
     if (!empty($r['ya_respondida'])) return $r;
     if (empty($r['ok'])) return $r;
     return ['ok'=>true, 'aviso'=>'La consulta ya salió al WhatsApp del equipo. Dile al cliente que lo estás confirmando y que le respondes en cuanto te contesten; no prometas un plazo exacto.'];
+}
+
+/* Instagram: el celular que dio el cliente (9 dígitos chilenos o con código de país) */
+function do_save_phone($args) {
+    global $phone, $telGuardado, $canal;
+    if ($canal !== 'instagram') return ['ok'=>false, 'reason'=>'no aplica en este chat'];
+    $d = preg_replace('/\D/', '', (string)($args['telefono'] ?? ''));
+    if (strlen($d) === 9 && $d[0] === '9') $d = '56' . $d;
+    if (strlen($d) === 8) return ['ok'=>false, 'reason'=>'al número le falta un dígito (los celulares en Chile tienen 9 dígitos y empiezan con 9). Pídeselo de nuevo.'];
+    if (!preg_match('/^569\d{8}$/', $d) && !(strlen($d) >= 10 && strlen($d) <= 15 && strncmp($d, '56', 2) !== 0))
+        return ['ok'=>false, 'reason'=>'ese número no parece un celular válido. Pídeselo de nuevo (en Chile: 9 dígitos, empieza con 9).'];
+    $phone = $d; $telGuardado = $d;
+    return ['ok'=>true, 'telefono'=>'+' . $d, 'nota'=>'Guardado. Sigue con la reserva; no lo vuelvas a pedir.'];
+}
+function ig_no_permitido($args) {
+    return ['ok'=>false, 'reason'=>'NO HECHO: por Instagram no se cambian, confirman ni anulan horas ya agendadas. Dile que eso lo haga por el WhatsApp del spa, donde se verifica su número.'];
 }
 
 function do_cancel($args) {
@@ -1002,6 +1042,8 @@ function otras_reservas($nombre, $excluirId) {
 
 function do_book($args) {
     global $phone, $clienteConocido;
+    if (($GLOBALS['canal'] ?? '') === 'instagram' && $phone === '')
+        return ['ok'=>false,'reason'=>'NO AGENDADO: falta el celular del cliente. Pídeselo y llama a save_phone; después vuelve a llamar create_booking. No digas que quedó agendado.'];
     /* cliente conocido que confirmo sus datos: se usan los de la ficha */
     if ($clienteConocido) {
         if (trim((string)($args['client_name'] ?? '')) === '')  $args['client_name']  = $clienteConocido['nombre'];
@@ -1073,7 +1115,7 @@ function do_book($args) {
        que la reserva no quede suelta y el equipo tenga sus datos */
     $clientId = ficha_de_cliente($args['client_name'], $phone, $args['client_email'] ?? '');
 
-    $nota = 'Agendado por el asistente de WhatsApp';
+    $nota = 'Agendado por el asistente de ' . canal_txt();
     if (!empty($args['detalle']))              $nota .= '. ' . trim($args['detalle']);
     if (!empty($args['acompanante']))          $nota .= '. Viene con ' . trim($args['acompanante']);
     if (!empty($args['acompanante_telefono'])) $nota .= ' (tel. ' . trim($args['acompanante_telefono']) . ')';
@@ -1097,7 +1139,8 @@ function do_book($args) {
         $out = ['ok'=>true,'professional'=>$prof['name'],'service'=>$svc['name'],'price'=>$precio,'appointment'=>$res[0]];
         /* Las demas reservas vigentes del cliente: si pidio cambiar de dia y
            tenia varias, el modelo las ve aqui y las cancela una por una. */
-        $otras = otras_reservas($args['client_name'], $res[0]['id'] ?? '');
+        /* por Instagram no se muestran otras horas: el número no está verificado */
+        $otras = ($GLOBALS['canal'] ?? '') === 'instagram' ? [] : otras_reservas($args['client_name'], $res[0]['id'] ?? '');
         if ($otras) {
             $out['otras_reservas_vigentes'] = $otras;
             $out['aviso'] = 'El cliente tiene estas otras reservas activas. Si pidió cambiar o mover su hora, cancela cada una con cancel_booking; si son citas distintas que sí quiere, déjalas.';
@@ -1239,7 +1282,18 @@ if ($aclaraciones) {
     $system .= "\n\nACLARACIONES QUE YA DIO EL EQUIPO (son válidas, úsalas como propias y no vuelvas a consultarlas):" . $txtAcl;
 }
 
-$clienteConocido = $phone ? cliente_por_telefono($phone, (string)($input['perfil'] ?? '')) : null;
+$clienteConocido = ($phone && $canal !== 'instagram') ? cliente_por_telefono($phone, (string)($input['perfil'] ?? '')) : null;
+if ($canal === 'instagram') {
+    $waPublico = preg_replace('/\D/', '', (string)($cfg['waPublico'] ?? '56986688771'));
+    $cola .= "\n\nCANAL: ESTA CONVERSACIÓN ES POR MENSAJE DIRECTO DE INSTAGRAM, NO POR WHATSAPP.
+- Donde estas instrucciones dicen WhatsApp, entiende \"este chat de Instagram\". No digas que le escribes por WhatsApp.
+- Escribe mensajes cortos: Instagram corta los mensajes largos.
+" . ($phone !== ''
+    ? "- Ya tenemos su celular (+$phone). No lo vuelvas a pedir; si dice que cambió, pídele el nuevo y llama a save_phone.\n"
+    : "- Instagram no nos da su teléfono. Para agendar necesitas su nombre y apellido y su celular. Pídeselo de forma natural cuando ya eligió servicio y hora (no al saludar ni si solo pregunta precios), por ejemplo: \"¿Me dejas tu nombre y celular para la reserva?\". Apenas lo dé, llama a save_phone. Sin eso create_booking no funciona.\n") .
+"- Por aquí NO se cambian, confirman ni anulan horas ya agendadas, ni se informa qué horas tiene reservadas alguien. Si lo pide, dile con amabilidad que eso lo vea por el WhatsApp del spa (https://wa.me/$waPublico), donde se verifica que es su número. Horas nuevas sí puedes agendarlas.
+- No sabes si ya es cliente: no digas que lo conoces ni menciones visitas anteriores.";
+}
 /* ya se le pregunto el nombre en esta conversacion? (no se repite) */
 $yaPreguntoNombre = (bool)array_filter($convo, fn($m) => $m['role'] === 'assistant' && preg_match('/a nombre de/iu', $m['content']));
 if ($clienteConocido) {
@@ -1354,8 +1408,12 @@ for ($i=0; $i<5; $i++) {
             $args = json_decode($tc['function']['arguments'] ?? '{}', true) ?: [];
             $name = $tc['function']['name'];
             $herramientas = ['check_availability'=>'do_check', 'cancel_booking'=>'do_cancel', 'confirm_booking'=>'do_confirm',
-                             'free_slots'=>'do_free_slots', 'next_available'=>'do_next_slots', 'ask_team'=>'do_ask_team'];
+                             'free_slots'=>'do_free_slots', 'next_available'=>'do_next_slots', 'ask_team'=>'do_ask_team', 'save_phone'=>'do_save_phone'];
             $fn = $herramientas[$name] ?? 'do_book';
+            if ($canal === 'instagram') {
+                unset($args['replace_date'], $args['replace_time']);
+                if (in_array($name, ['cancel_booking', 'confirm_booking'], true)) $fn = 'ig_no_permitido';
+            }
             /* Clienta conocida que pide hora sin decir el servicio: no se le busca
                uno que no suele tomar. Carmen Gloria siempre se hace masajes con
                Keidy y Mariet le buscó y agendó una evaluación podológica (Luis, 14-oct). */
@@ -1427,6 +1485,7 @@ for ($i=0; $i<5; $i++) {
     }
     $salida = ['reply'=>trim(preg_replace('/^\s*\[Equipo\]\s*/u', '', (string)($m['content'] ?? ''))) ?: '¿Podrías darme más detalles? 🙂', 'booked'=>$booked];
     if ($traza) $salida['traza'] = $traza;
+    if ($telGuardado !== '') $salida['telefono'] = $telGuardado;
     if ($esWebhook && !empty($input['debug'])) $salida['cliente'] = $clienteConocido ? ['nombre'=>$clienteConocido['nombre'], 'correo'=>$clienteConocido['correo_oculto'], 'proximas'=>count($clienteConocido['proximas']), 'ultima'=>$clienteConocido['ultima'], 'habituales'=>$clienteConocido['habituales'], 'otras'=>$clienteConocido['otras']] : null;
     echo json_encode($salida, JSON_UNESCAPED_UNICODE); exit;
 }

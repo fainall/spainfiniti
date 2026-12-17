@@ -12,6 +12,14 @@ return [
     'waPhoneId'     => '',                       // Phone Number ID del número
     'waVerifyToken' => 'spa-infinity-verify',    // token para verificar el webhook en Meta
 
+    // ── Instagram (mensajes directos; ver api/ig-lib.php) ──
+    'igToken'       => '',                       // token de la cuenta de Instagram (se renueva con ig-token.php)
+    'igHost'        => 'graph.instagram.com',    // o 'graph.facebook.com' si va por una página de Facebook
+    'igAppSecret'   => '',                       // clave secreta de la app de Instagram (firma de los avisos)
+    'igVerifyToken' => '',                       // si queda vacío se usa waVerifyToken
+    'igActivo'      => false,                    // true cuando Meta apruebe: Mariet atiende a todos
+    'igPruebas'     => [],                       // identificadores de Instagram que reciben respuesta mientras tanto
+
     // ── Datos del negocio que el bot conoce ──
     'businessName'  => 'Spa Infinity',
     'address'       => 'Santo Domingo 1083, Of. 502, Santiago Centro',

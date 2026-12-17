@@ -31,6 +31,12 @@ function wa_consultas_guardar($l) {
     flock($fp, LOCK_UN); fclose($fp);
 }
 
+/* el cliente de la consulta: su teléfono, o "ig" + su identificador si escribió por Instagram */
+function wa_cliente_clave($t) {
+    $t = (string)$t;
+    return strncmp($t, 'ig', 2) === 0 ? 'ig' . preg_replace('/\D/', '', $t) : wa_tel($t);
+}
+
 /* ¿a qué número del equipo se le pregunta? */
 function wa_equipo_tel($cfg) {
     if (!empty($cfg['equipoTel'])) return wa_tel($cfg['equipoTel']);
@@ -52,7 +58,7 @@ function wa_consultas_ultima_hora() {
  * Le manda la duda al equipo por WhatsApp y la deja anotada.
  * Devuelve ['ok'=>bool, 'reason'=>...]
  */
-function wa_consultar_al_equipo($cfg, $pregunta, $clienteTel, $clienteNombre = '', $paraElCliente = '') {
+function wa_consultar_al_equipo($cfg, $pregunta, $clienteTel, $clienteNombre = '', $paraElCliente = '', $extra = []) {
     $pregunta = trim((string)$pregunta);
     if ($pregunta === '') return ['ok' => false, 'reason' => 'la pregunta viene vacía'];
     $equipo = wa_equipo_tel($cfg);
@@ -70,9 +76,18 @@ function wa_consultar_al_equipo($cfg, $pregunta, $clienteTel, $clienteNombre = '
                     'nota' => 'el equipo ya respondió esto antes: úsalo y no vuelvas a consultar'];
     }
 
-    $quien = trim($clienteNombre) !== '' ? trim($clienteNombre) : ('el cliente +' . $clienteTel);
+    $esIg = ($extra['canal'] ?? '') === 'instagram';
+    if ($esIg) {
+        $usuario = trim((string)($extra['usuario'] ?? ''));
+        $tel = preg_replace('/\D/', '', (string)($extra['telefono'] ?? ''));
+        $linea = 'Cliente: ' . (trim($clienteNombre) !== '' ? trim($clienteNombre) . ' ' : '') . '(Instagram'
+               . ($usuario !== '' ? ' @' . $usuario : '') . ($tel !== '' ? ', +' . $tel : '') . ')';
+    } else {
+        $quien = trim($clienteNombre) !== '' ? trim($clienteNombre) : ('el cliente +' . $clienteTel);
+        $linea = "Cliente: {$quien} (+{$clienteTel})";
+    }
     $texto = "🤖 Mariet necesita una aclaración\n\n"
-           . "Cliente: {$quien} (+{$clienteTel})\n\n"
+           . $linea . "\n\n"
            . "❓ {$pregunta}\n\n"
            . "👉 Mantén presionado este mensaje y elige *Responder*: así le paso tu respuesta al cliente y la guardo para la próxima. Si no usas Responder, no se envía nada.";
 
@@ -88,7 +103,7 @@ function wa_consultar_al_equipo($cfg, $pregunta, $clienteTel, $clienteNombre = '
     }
     $wamid = (string)($r['messages'][0]['id'] ?? '');
     $l = wa_consultas_leer();
-    $l[] = ['t' => time(), 'wamid' => $wamid, 'equipo' => $equipo, 'cliente' => wa_tel($clienteTel),
+    $l[] = ['t' => time(), 'wamid' => $wamid, 'equipo' => $equipo, 'cliente' => wa_cliente_clave($clienteTel), 'canal' => $esIg ? 'instagram' : 'whatsapp',
             'nombre' => trim($clienteNombre), 'pregunta' => $pregunta, 'para_cliente' => trim($paraElCliente), 'respuesta' => ''];
     wa_consultas_guardar($l);
     wa_log($equipo, 'asistente', $texto, ['consulta' => true]);
@@ -119,7 +134,7 @@ function wa_consulta_que_responde($contextoId = '') {
 function wa_consultas_cerrar_de_cliente($clienteTel, $respuesta) {
     $l = wa_consultas_leer(); $cambio = false;
     foreach ($l as $i => $c) {
-        if (empty($c['respuesta']) && wa_tel($c['cliente'] ?? '') === wa_tel($clienteTel)) {
+        if (empty($c['respuesta']) && wa_cliente_clave($c['cliente'] ?? '') === wa_cliente_clave($clienteTel)) {
             $l[$i]['respuesta'] = trim((string)$respuesta);
             $l[$i]['respondida'] = time();
             $l[$i]['directo'] = true;
@@ -131,7 +146,7 @@ function wa_consultas_cerrar_de_cliente($clienteTel, $respuesta) {
 /* ¿ya hay una consulta abierta de este cliente, reciente? */
 function wa_consulta_abierta_de($clienteTel) {
     foreach (wa_consultas_leer() as $c)
-        if (empty($c['respuesta']) && wa_tel($c['cliente'] ?? '') === wa_tel($clienteTel)
+        if (empty($c['respuesta']) && wa_cliente_clave($c['cliente'] ?? '') === wa_cliente_clave($clienteTel)
             && ($c['t'] ?? 0) > time() - 3 * 3600) return $c;
     return null;
 }
