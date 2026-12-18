@@ -12718,7 +12718,12 @@ async function editarFotoFicha(clave, n){
   const etiqueta = ((caja.closest('.ff-campo') || {}).querySelector ? caja.closest('.ff-campo').querySelector('label') : null)
   editandoFoto = true
   try{
-    const blob = await editarFoto(url, { titulo: etiqueta ? etiqueta.textContent.replace('*','').trim() : 'Editar foto' })
+    /* la carpeta de fichas es privada: el editor baja la foto con el enlace
+       firmado (la dirección guardada en la ficha ya no abre sola) */
+    let fuente
+    try{ fuente = await urlFotoPrivada(url) }
+    catch(e){ console.error(e); toast('No se pudo abrir la foto. Revisa la conexión y vuelve a intentar.', 'error'); return }
+    const blob = await editarFoto(fuente, { titulo: etiqueta ? etiqueta.textContent.replace('*','').trim() : 'Editar foto' })
     if(!blob) return
     const aviso = document.getElementById('sub-' + clave)
     if(aviso) aviso.textContent = 'Guardando la foto editada…'
@@ -13139,6 +13144,21 @@ async function firmarFotosPrivadas(){
     firmandoFotos = false
     if(otraVueltaFotos){ otraVueltaFotos = false; firmarFotosPrivadas() }
   }
+}
+/* enlace firmado de una sola foto privada, para bajarla desde el código
+   (el editor de fotos); las que no son privadas se devuelven tal cual */
+async function urlFotoPrivada(url){
+  const m = String(url || '').match(FOTO_PRIV_RE); if(!m) return url
+  const ruta = decodeURIComponent(m[2]), clave = m[1] + '/' + ruta
+  const f = fotoFirmada[clave]; if(f && f.vence > Date.now()) return f.url
+  const res = await conSesion(() => fetch(SUPABASE_URL + '/storage/v1/object/sign/' + m[1], { method:'POST',
+    headers:{ 'apikey':SUPABASE_ANON_KEY, 'Authorization':supaAuthHeader(), 'Content-Type':'application/json' },
+    body: JSON.stringify({ expiresIn:3600, paths:[ruta] }) }))
+  if(!res.ok) throw new Error('firmar foto: ' + res.status)
+  const x = ((await res.json()) || [])[0]
+  if(!x || !x.signedURL) throw new Error('firmar foto: sin enlace' + (x && x.error ? ' (' + x.error + ')' : ''))
+  fotoFirmada[clave] = { url: SUPABASE_URL + '/storage/v1' + x.signedURL, vence: Date.now() + 50*60000 }
+  return fotoFirmada[clave].url
 }
 new MutationObserver(() => { clearTimeout(relojFotos); relojFotos = setTimeout(firmarFotosPrivadas, 60) })
   .observe(document.documentElement, { childList:true, subtree:true })
