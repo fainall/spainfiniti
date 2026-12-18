@@ -15,6 +15,7 @@ return [
     // ── Instagram (mensajes directos; ver api/ig-lib.php) ──
     'igToken'       => '',                       // token de la cuenta de Instagram (se renueva con ig-token.php)
     'igHost'        => 'graph.instagram.com',    // o 'graph.facebook.com' si va por una página de Facebook
+    'igAppId'       => '',                       // identificador de la app de Instagram (para conectar la cuenta)
     'igAppSecret'   => '',                       // clave secreta de la app de Instagram (firma de los avisos)
     'igVerifyToken' => '',                       // si queda vacío se usa waVerifyToken
     'igActivo'      => false,                    // true cuando Meta apruebe: Mariet atiende a todos

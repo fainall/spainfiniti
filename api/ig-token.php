@@ -2,6 +2,8 @@
 /**
  * Conexión de Instagram — Spa Infinity (solo por consola, en el servidor)
  *
+ *   php ig-token.php enlace      genera el enlace para que Luis conecte la cuenta
+ *                                desde su celular (vence en 48 horas, un solo uso)
  *   php ig-token.php revisar     muestra la cuenta conectada y si el token sirve
  *   php ig-token.php suscribir   activa los avisos de mensajes para la cuenta
  *   php ig-token.php renovar     renueva el token (inicio de sesión con Instagram:
@@ -17,6 +19,17 @@ require_once __DIR__ . '/ig-lib.php';
 
 $accion = $argv[1] ?? 'revisar';
 $esIg = ig_host($cfg) === 'graph.instagram.com';
+
+if ($accion === 'enlace') {
+    if (empty($cfg['igAppId'])) { echo "Falta igAppId en bot-config.php\n"; exit(1); }
+    $state = bin2hex(random_bytes(16));
+    ig_json_cambiar('_ig_estado.json', fn($j) => ['state' => $state, 'vence' => time() + 48 * 3600]);
+    echo 'https://www.instagram.com/oauth/authorize?force_reauth=true&client_id=' . rawurlencode($cfg['igAppId'])
+       . '&redirect_uri=' . rawurlencode('https://spainfinity.cl/api/ig-conectar.php') . '&response_type=code'
+       . '&scope=' . rawurlencode('instagram_business_basic,instagram_business_manage_messages') . '&state=' . $state . "\n";
+    exit;
+}
+
 $token = ig_token($cfg);
 if ($token === '') { echo "Falta igToken en bot-config.php\n"; exit(1); }
 echo 'Host: ' . ig_host($cfg) . ' · token de ' . strlen($token) . " caracteres\n";
