@@ -1915,6 +1915,10 @@ details.ff-sec .ff-campo{padding:0 14px 12px}
   /* un velo detras, para que se lea sobre la agenda */
   .qv-velo{position:fixed;inset:0;background:rgba(26,36,54,.45);z-index:849}
 }
+/* fotos de la ficha: se agrandan en el visor (visor-fotos.js) */
+.ff-galeria a img,.ff-mini a img{cursor:zoom-in}
+/* profesionales: la foto no se guarda manteniendo el dedo ni se arrastra (Luis, 18-dic) */
+html.fotos-protegidas img[data-clin]{-webkit-touch-callout:none;-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
 </style>
 <script src="/config-cliente.js?v=5"></script>
 </head>
@@ -4748,7 +4752,8 @@ details.ff-sec .ff-campo{padding:0 14px 12px}
 <script>window.CATALOGO_INTERNO = true   /* la agenda tambien ve las categorias internas */</script>
 <script src="/supabase-client.js?v=21"></script>
 <script src="/data.js?v=7"></script>
-<script src="/editor-fotos.js?v=4"></script>
+<script src="/editor-fotos.js?v=5"></script>
+<script src="/visor-fotos.js?v=1"></script>
 <script>
 /* Ya no hay contraseñas en el código: se entra con cuenta (Supabase Auth) */
 const COLORS = ['#C5A467','#C27B8A','#6B8E7F','#5B7DB1','#B06B9E','#D08B4F','#7A9E5B','#4FA3A3']
@@ -10038,8 +10043,8 @@ function verComparacion(id, dada){
           <span class="ad-b-et izq">Antes</span><span class="ad-b-et der">Después</span></div>
         <input type="range" min="0" max="100" value="50" class="ad-rango"></div>` : ''}
       <div class="ad-visor-desc">
-        ${c.antes_url ? `<a href="${esc(c.antes_url)}" class="mini-btn" onclick="event.preventDefault(); guardarArchivo(this.href, nombreFotoFicha('${esc((c.titulo||'antes y despues').replace(/'/g,''))} - antes'))">⬇ Descargar antes</a>` : ''}
-        ${c.despues_url ? `<a href="${esc(c.despues_url)}" class="mini-btn" onclick="event.preventDefault(); guardarArchivo(this.href, nombreFotoFicha('${esc((c.titulo||'antes y despues').replace(/'/g,''))} - despues'))">⬇ Descargar después</a>` : ''}
+        ${c.antes_url && !fotosProtegidas() ? `<a href="${esc(c.antes_url)}" class="mini-btn" onclick="event.preventDefault(); guardarArchivo(this.href, nombreFotoFicha('${esc((c.titulo||'antes y despues').replace(/'/g,''))} - antes'))">⬇ Descargar antes</a>` : ''}
+        ${c.despues_url && !fotosProtegidas() ? `<a href="${esc(c.despues_url)}" class="mini-btn" onclick="event.preventDefault(); guardarArchivo(this.href, nombreFotoFicha('${esc((c.titulo||'antes y despues').replace(/'/g,''))} - despues'))">⬇ Descargar después</a>` : ''}
       </div>
       ${c.notas ? `<p class="ad-visor-notas">${esc(c.notas)}</p>` : ''}
     </div>`
@@ -12608,7 +12613,7 @@ function galeriaFicha(urls, etiqueta, d){
     ? `<div class="ff-galeria">${urls.map((u,n)=>`<figure>
         <a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy" /></a>
         <figcaption>${[
-          `<a href="${esc(u)}" class="ff-descargar"
+          fotosProtegidas() ? '' : `<a href="${esc(u)}" class="ff-descargar"
           onclick="event.preventDefault(); guardarArchivo(this.href, nombreFotoFicha(${JSON.stringify(etiqueta||'foto').replace(/"/g,'&quot;')}, ${n}))">⬇ Descargar</a>`,
           d._originales && d._originales[u] ? (isAdmin()
             ? `<a href="${esc(d._originales[u])}" class="ff-original" target="_blank" rel="noopener" title="La foto tal como se tomó, antes de editarla">Ver original</a>`
@@ -12814,7 +12819,7 @@ async function editarFotoFicha(clave, n){
     let fuente
     try{ fuente = await urlFotoPrivada(url) }
     catch(e){ console.error(e); toast('No se pudo abrir la foto. Revisa la conexión y vuelve a intentar.', 'error'); return }
-    const blob = await editarFoto(fuente, { titulo: etiqueta ? etiqueta.textContent.replace('*','').trim() : 'Editar foto' })
+    const blob = await editarFoto(fuente, { marca: fotosProtegidas() ? textoMarcaAgua() : '', titulo: etiqueta ? etiqueta.textContent.replace('*','').trim() : 'Editar foto' })
     if(!blob) return
     const aviso = document.getElementById('sub-' + clave)
     if(aviso) aviso.textContent = 'Guardando la foto editada…'
@@ -13237,7 +13242,16 @@ async function firmarFotosPrivadas(){
         if(x && x.signedURL) fotoFirmada[bucket + '/' + x.path] = { url: SUPABASE_URL + '/storage/v1' + x.signedURL, vence: Date.now() + 50*60000 }
       })
     }
-    pendientes.forEach(p => { const f = fotoFirmada[p.clave]; if(f) p.el.setAttribute(p.attr, f.url) })
+    const proteger = fotosProtegidas()
+    document.documentElement.classList.toggle('fotos-protegidas', proteger)
+    pendientes.forEach(p => {
+      const f = fotoFirmada[p.clave]; if(!f) return
+      if(p.el.tagName === 'IMG'){
+        p.el.dataset.clin = '1'; p.el.setAttribute('draggable', 'false')
+        if(proteger){ ponerConMarca(p.el, p.clave, f.url); return }
+      }
+      p.el.setAttribute(p.attr, f.url)
+    })
   }catch(e){ console.warn('firmar fotos:', e) }
   finally{
     firmandoFotos = false
@@ -13259,6 +13273,86 @@ async function urlFotoPrivada(url){
   fotoFirmada[clave] = { url: SUPABASE_URL + '/storage/v1' + x.signedURL, vence: Date.now() + 50*60000 }
   return fotoFirmada[clave].url
 }
+/* ── Fotos protegidas (Luis, 18-dic) ──
+   Las profesionales no descargan fotos clínicas:
+   no ven «Descargar», la foto no se abre en otra pestaña, y no sirve el clic
+   derecho, mantener el dedo encima ni arrastrarla. Un pantallazo no se puede
+   impedir desde una página web: por eso a ellas cada foto se les muestra con
+   una marca de agua con su nombre y la fecha (se dibuja en su pantalla; la
+   foto guardada en la base no cambia). Administración y recepción, como antes. */
+function fotosProtegidas(){
+  /* para probarlo en el computador sin la clave de una profesional; en spainfinity.cl no hace nada */
+  if(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && localStorage.getItem('probarComoProfesional')) return true
+  if(!me || isAdmin()) return false
+  return !!rolDe().soloSuyo
+}
+function textoMarcaAgua(){
+  return 'Spa Infinity · ' + ((me && (me.name || me.email)) || '') + ' · ' + new Date().toLocaleDateString('es-CL')
+}
+const fotoConMarca = {}      // clave → Promise de la dirección (blob:) de la foto con marca
+function ponerConMarca(img, clave, url){
+  if(!fotoConMarca[clave]) fotoConMarca[clave] = dibujarMarca(url).catch(e => { delete fotoConMarca[clave]; throw e })
+  fotoConMarca[clave].then(u => img.setAttribute('src', u))
+    .catch(e => { console.warn('marca de agua:', e); img.setAttribute('src', url) })
+}
+async function dibujarMarca(url){
+  const r = await fetch(url); if(!r.ok) throw new Error('HTTP ' + r.status)
+  const blob = await r.blob()
+  const img = await new Promise((ok, mal) => {
+    const i = new Image(), u = URL.createObjectURL(blob)
+    i.onload = () => { URL.revokeObjectURL(u); ok(i) }
+    i.onerror = () => { URL.revokeObjectURL(u); mal(new Error('imagen no válida')) }
+    i.src = u
+  })
+  const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0)
+  const t = textoMarcaAgua(), tam = Math.max(12, Math.max(c.width, c.height) * 0.028)
+  x.font = '600 ' + tam + 'px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+  x.textAlign = 'center'; x.textBaseline = 'middle'
+  x.fillStyle = 'rgba(255,255,255,.34)'; x.strokeStyle = 'rgba(0,0,0,.22)'; x.lineWidth = Math.max(1, tam / 14)
+  const paso = x.measureText(t).width + tam * 3, alto = tam * 4.2, R = Math.hypot(c.width, c.height) / 2 + paso
+  x.save(); x.translate(c.width / 2, c.height / 2); x.rotate(-Math.PI / 7)
+  for(let fila = 0, y = -R; y < R; y += alto, fila++)
+    for(let xx = -R + (fila % 2) * paso / 2; xx < R; xx += paso){ x.strokeText(t, xx, y); x.fillText(t, xx, y) }
+  x.restore()
+  const salida = await new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.88))
+  if(!salida) throw new Error('no se pudo dibujar la marca')
+  return URL.createObjectURL(salida)
+}
+/* lo que se puede mostrar de una foto clínica: con marca o con el enlace firmado */
+async function urlFotoParaVer(url){
+  const m = String(url || '').match(FOTO_PRIV_RE); if(!m) return url
+  const firmada = await urlFotoPrivada(url)
+  if(!fotosProtegidas()) return firmada
+  const clave = m[1] + '/' + decodeURIComponent(m[2])
+  if(!fotoConMarca[clave]) fotoConMarca[clave] = dibujarMarca(firmada).catch(e => { delete fotoConMarca[clave]; throw e })
+  return fotoConMarca[clave]
+}
+const esFotoClinica = el => !!(el && el.tagName === 'IMG' && (el.dataset.clin || FOTO_PRIV_RE.test(el.getAttribute('src') || '')))
+document.addEventListener('contextmenu', e => { if(fotosProtegidas() && esFotoClinica(e.target)) e.preventDefault() }, true)
+document.addEventListener('dragstart', e => { if(fotosProtegidas() && esFotoClinica(e.target)) e.preventDefault() }, true)
+
+/* Tocar una foto de la ficha la agranda en el visor, en vez de abrirla en
+   otra pestaña (Luis, 18-dic). «Ver original» (solo administración) también. */
+function abrirFotoEnVisor(e){
+  const a = e.target.closest && e.target.closest('a'); if(!a || typeof verFotos !== 'function') return
+  const grupo = a.closest('.ff-galeria, .ff-miniaturas')
+  const img = a.querySelector('img')
+  const original = a.classList.contains('ff-original')
+  if(!(grupo && img) && !original) return
+  e.preventDefault(); e.stopPropagation()
+  if(e.type === 'auxclick') return           // clic con la rueda: tampoco abre otra pestaña
+  const fuente = el => el.getAttribute('src')
+  if(original) return verFotos([a.getAttribute('href')], 0, { titulo:'Foto original, antes de editarla', resolver: urlFotoParaVer })
+  const imgs = [...grupo.querySelectorAll('a img')]
+  const campo = grupo.closest('.ff-campo, .ff-sec')
+  const rot = campo && campo.querySelector('label, summary, h4')
+  verFotos(imgs.map(fuente), imgs.indexOf(img), { titulo: rot ? rot.textContent.replace('*', '').trim() : 'Foto',
+    protegida: fotosProtegidas(), resolver: async u => /^blob:/.test(u) ? u : urlFotoParaVer(u) })
+}
+document.addEventListener('click', abrirFotoEnVisor, true)
+document.addEventListener('auxclick', abrirFotoEnVisor, true)
+
 new MutationObserver(() => { clearTimeout(relojFotos); relojFotos = setTimeout(firmarFotosPrivadas, 60) })
   .observe(document.documentElement, { childList:true, subtree:true })
 
