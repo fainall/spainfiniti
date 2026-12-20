@@ -1847,6 +1847,7 @@ details.ff-sec .ff-campo{padding:0 14px 12px}
 .ff-galeria img{width:100%;border-radius:10px;border:1px solid var(--cream-2);display:block}
 .ff-galeria figcaption{margin-top:5px;font-size:.78rem}
 .ff-galeria figcaption a{color:var(--mid);text-decoration:underline}
+.ff-anteriores > .rem-note{margin:2px 14px 10px}
 @media(max-width:820px){ .ff-galeria figure{max-width:100%} }
 
 /* al imprimir, solo la ficha */
@@ -6802,7 +6803,7 @@ function reglaFicha(a){
 /* lo que tiene una ficha: los datos que le faltan y si trae fotos de antes y de después */
 function revisarFicha(rec, regla){
   const tpl = plantillas.find(t => t.id === rec.template_id) || plantillas.find(t => t.name === rec.template_name) || regla.tpl
-  const d = rec.data || {}
+  const d = alinearFicha(tpl, rec.data).d   // cada respuesta en su pregunta, aunque la plantilla haya cambiado
   const lleno = v => Array.isArray(v) ? v.length > 0 : (v !== undefined && v !== null && String(v).trim() !== '')
   const r = { faltan: [], antes: false, despues: false }
   ;(tpl.sections || []).forEach((sec, i) => (sec.fields || []).forEach((f, j) => {
@@ -12323,6 +12324,8 @@ function nuevaFichaDesdeCliente(){
 function openPlantilla(id){
   const t = id ? plantillas.find(x=>x.id===id) : null
   plantillaEdit = t ? JSON.parse(JSON.stringify(t)) : { name:'', description:'', sections:[], services:'all', active:true }
+  /* cada pregunta recibe su id fijo antes de poder moverla (ver alinearFicha) */
+  ponerIdsCampos(plantillaEdit)
   document.getElementById('ftTitle').textContent = t ? 'Editando ' + t.name : 'Nueva ficha médica'
   document.getElementById('ftName').value = plantillaEdit.name || ''
   document.getElementById('ftDesc').value = plantillaEdit.description || ''
@@ -12375,7 +12378,12 @@ function agregarSeccion(){
 }
 async function borrarSeccion(i){
   if(!await confirmar('Se borrará la sección con todas sus preguntas.', { titulo:'¿Borrar la sección?' })) return
-  plantillaEdit.sections.splice(i,1); pintarSecciones()
+  const quitadas = (plantillaEdit.sections[i].fields || []).filter(f => f.pos0)
+  const antes = plantillaEdit.sections[i].retirados || []
+  plantillaEdit.sections.splice(i,1)
+  quitadas.forEach(recordarRetirada)
+  if(antes.length && plantillaEdit.sections[0]) antes.forEach(r => recordarRetirada(r))
+  pintarSecciones()
 }
 function moverSeccion(i,d){
   const arr = plantillaEdit.sections, j = i + d
@@ -12385,10 +12393,21 @@ function moverSeccion(i,d){
 }
 function agregarCampo(i){
   plantillaEdit.sections[i].fields = plantillaEdit.sections[i].fields || []
-  plantillaEdit.sections[i].fields.push({ label:'', type:'texto', required:false })
+  plantillaEdit.sections[i].fields.push({ id: nuevoIdCampo(), label:'', type:'texto', required:false })
   pintarSecciones()
 }
-function borrarCampo(i,j){ plantillaEdit.sections[i].fields.splice(j,1); pintarSecciones() }
+function borrarCampo(i,j){
+  const f = plantillaEdit.sections[i].fields[j]
+  /* de una pregunta que ya tenía fichas se recuerda el nombre, para mostrar
+     sus respuestas antiguas con él (ver alinearFicha) */
+  if(f && f.pos0) recordarRetirada(f)
+  plantillaEdit.sections[i].fields.splice(j,1); pintarSecciones()
+}
+function recordarRetirada(f){
+  const s0 = plantillaEdit.sections[0]; if(!s0) return
+  s0.retirados = (s0.retirados || []).filter(r => r.pos0 !== f.pos0)
+  s0.retirados.push({ pos0: f.pos0, label: f.label || '', type: f.type || 'texto' })
+}
 
 /* ── editor de opciones de un campo ──
    Antes las opciones se escribían separadas por coma, en una sola línea:
@@ -12465,6 +12484,7 @@ function cerrarOpciones(){
 async function savePlantilla(){
   const name = document.getElementById('ftName').value.trim()
   if(!name){ toast('Ponle un nombre a la ficha','error'); return }
+  ponerIdsCampos(plantillaEdit)
   const row = { name, description:document.getElementById('ftDesc').value.trim(),
     sections: plantillaEdit.sections || [], services: plantillaEdit.services || 'all',
     active: document.getElementById('ftActive').value==='1' }
@@ -12524,13 +12544,101 @@ async function cargarFichasDe(clientId){
   catch(e){ console.warn('fichas cliente:', e.message); fichasCliente = [] }
 }
 
+/* ── Preguntas con identificación fija (Luis, 19-dic) ──
+   Las respuestas de una ficha se guardan por posición: 's2c3' es la sección 3,
+   pregunta 4. Al cambiar la plantilla (quitar, mover o insertar preguntas) las
+   posiciones se corrían y las fichas antiguas mostraban sus respuestas en otra
+   pregunta, o las escondían; y al guardarlas se perdía lo escondido.
+   Ahora cada pregunta tiene un id fijo (f.id). Cada ficha guarda en _campos
+   qué pregunta había en cada posición al guardarse, y al abrirla cada respuesta
+   se ubica por id, no por posición. Las fichas guardadas antes de esto se
+   ubican con f.pos0: la posición que tenía la pregunta cuando recibió su id.
+   Lo que ya no está en la plantilla no se borra: se muestra aparte, "de una
+   versión anterior", y se conserva al guardar (en _anteriores). */
+function nuevoIdCampo(){ return 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) }
+function ponerIdsCampos(tpl){
+  ;(tpl.sections || []).forEach((sec, i) => (sec.fields || []).forEach((f, j) => {
+    if(f.id) return
+    f.id = nuevoIdCampo()
+    if(tpl.id) f.pos0 = 's' + i + 'c' + j   // solo en una plantilla que ya existe (puede tener fichas)
+  }))
+}
+/* qué pregunta hay en cada posición, para guardarlo con la ficha */
+function camposDePlantilla(tpl){
+  const c = {}
+  let todas = true
+  ;(tpl && tpl.sections || []).forEach((sec, i) => (sec.fields || []).forEach((f, j) => {
+    if(f.type === 'nota') return
+    if(!f.id){ todas = false; return }
+    c['s' + i + 'c' + j] = { id: f.id, l: f.label || '', t: f.type || 'texto' }
+  }))
+  return todas && Object.keys(c).length ? c : null
+}
+const vacioFicha = v => Array.isArray(v) ? !v.length : (v === undefined || v === null || String(v).trim() === '')
+/* las respuestas de una ficha, ubicadas en las preguntas de la plantilla de hoy,
+   y las que ya no tienen pregunta (sobras: [{ l, t, v }]) */
+function alinearFicha(tpl, datos){
+  const d = datos || {}, out = {}, usadas = new Set()
+  const campos = d._campos && typeof d._campos === 'object' ? d._campos : null
+  const porId = {}
+  if(campos) Object.entries(campos).forEach(([k, c]) => { if(c && c.id) porId[c.id] = k })
+  ;(tpl && tpl.sections || []).forEach((sec, i) => (sec.fields || []).forEach((f, j) => {
+    const aqui = 's' + i + 'c' + j
+    let k
+    if(campos) k = f.id ? porId[f.id] : aqui
+    else k = f.pos0 ? f.pos0 : (f.id ? null : aqui)   // con id y sin pos0: se agregó después
+    if(k && Object.prototype.hasOwnProperty.call(d, k)){ out[aqui] = d[k]; usadas.add(k) }
+  }))
+  const sobras = []
+  const retirada = {}   // pos0 -> nombre de las preguntas quitadas (fichas antiguas)
+  ;(tpl && tpl.sections || []).forEach(sec => (sec.retirados || []).forEach(r => { retirada[r.pos0] = { l: r.label, t: r.type } }))
+  Object.keys(d).forEach(k => {
+    if(k[0] === '_' || usadas.has(k) || vacioFicha(d[k])) return
+    const c = (campos && campos[k]) || (!campos && retirada[k])
+    const fotos = [].concat(d[k]).every(x => typeof x === 'string' && x.includes('/storage/v1/object/'))
+    sobras.push({ l: (c && c.l) || 'Pregunta anterior', t: (c && c.t) || (fotos ? 'archivo' : 'texto'), v: d[k] })
+  })
+  ;(Array.isArray(d._anteriores) ? d._anteriores : []).forEach(s => { if(s && !vacioFicha(s.v)) sobras.push(s) })
+  if(d._originales) out._originales = d._originales
+  return { d: out, sobras }
+}
+/* las fotos de una pregunta, para leerlas */
+function galeriaFicha(urls, etiqueta, d){
+  return urls.length
+    ? `<div class="ff-galeria">${urls.map((u,n)=>`<figure>
+        <a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy" /></a>
+        <figcaption>${[
+          `<a href="${esc(u)}" class="ff-descargar"
+          onclick="event.preventDefault(); guardarArchivo(this.href, nombreFotoFicha(${JSON.stringify(etiqueta||'foto').replace(/"/g,'&quot;')}, ${n}))">⬇ Descargar</a>`,
+          d._originales && d._originales[u] ? (isAdmin()
+            ? `<a href="${esc(d._originales[u])}" class="ff-original" target="_blank" rel="noopener" title="La foto tal como se tomó, antes de editarla">Ver original</a>`
+            : '<span class="ff-original">editada</span>') : ''].filter(Boolean).join(' · ')}</figcaption>
+      </figure>`).join('')}</div>`
+    : '<div class="ff-valor">Sin fotos</div>'
+}
+function valorLeido(v){
+  const txt = Array.isArray(v) ? v.join(', ')
+    : (v===true||v==='si') ? 'Sí'
+    : (v===false||v==='no') ? 'No'
+    : (v||'—')
+  return `<div class="ff-valor">${esc(String(txt))}</div>`
+}
+
 /* dibuja el formulario de una ficha para rellenar o consultar */
 function formularioFicha(tpl, datos, soloLectura){
-  const d = datos || {}
+  const al = alinearFicha(tpl, datos)
+  const d = al.d
   /* leyendo, cada seccion se puede plegar: las fichas son largas */
   const abre   = soloLectura ? '<details class="ff-sec" open>' : '<div class="ff-sec">'
   const cierra = soloLectura ? '</details>' : '</div>'
-  return (tpl.sections||[]).map((sec,i)=>`
+  /* lo que se respondió con preguntas que ya no están: se ve y no se pierde */
+  const anteriores = al.sobras.length ? `<details class="ff-sec ff-anteriores"${soloLectura ? ' open' : ''}>
+      <summary>De una versión anterior de esta ficha</summary>
+      <p class="rem-note">Respuestas guardadas con preguntas que ya no están en la ficha. Se conservan${soloLectura ? '' : ' al guardar'}.</p>
+      ${al.sobras.map(s => `<div class="ff-campo"><label>${esc(s.l || '')}</label>${s.t === 'archivo'
+        ? galeriaFicha([].concat(s.v), s.l, d) : valorLeido(s.v)}</div>`).join('')}
+    </details>` : ''
+  return ((tpl.sections||[]).map((sec,i)=>`
     ${abre}
       ${sec.title ? (soloLectura ? `<summary>${esc(sec.title)}</summary>`
                                  : `<h4>${esc(sec.title)}</h4>`) : ''}
@@ -12541,25 +12649,8 @@ function formularioFicha(tpl, datos, soloLectura){
         const req = f.required ? ' <span style="color:var(--red)">*</span>' : ''
         let campo = ''
         if(soloLectura){
-          if(f.type==='archivo'){
-            const urls = Array.isArray(v) ? v : (v ? [v] : [])
-            campo = urls.length
-              ? `<div class="ff-galeria">${urls.map((u,n)=>`<figure>
-                  <a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="" loading="lazy" /></a>
-                  <figcaption><a href="${esc(u)}" class="ff-descargar"
-                    onclick="event.preventDefault(); guardarArchivo(this.href, nombreFotoFicha(${JSON.stringify(f.label||'foto').replace(/"/g,'&quot;')}, ${n}))">⬇ Descargar</a>${
-                    d._originales && d._originales[u] ? (isAdmin()
-                      ? ` · <a href="${esc(d._originales[u])}" class="ff-original" target="_blank" rel="noopener" title="La foto tal como se tomó, antes de editarla">Ver original</a>`
-                      : ' · <span class="ff-original">editada</span>') : ''}</figcaption>
-                </figure>`).join('')}</div>`
-              : '<div class="ff-valor">Sin fotos</div>'
-          } else {
-            const txt = Array.isArray(v) ? v.join(', ')
-              : (v===true||v==='si') ? 'Sí'
-              : (v===false||v==='no') ? 'No'
-              : (v||'—')
-            campo = `<div class="ff-valor">${esc(String(txt))}</div>`
-          }
+          if(f.type==='archivo') campo = galeriaFicha(Array.isArray(v) ? v : (v ? [v] : []), f.label, d)
+          else campo = valorLeido(v)
         } else if(f.type==='parrafo') campo = `<textarea data-fk="${k}" rows="3">${esc(v||'')}</textarea>`
         else if(f.type==='numero') campo = `<input type="number" data-fk="${k}" value="${esc(v||'')}" />`
         else if(f.type==='decimal') campo = `<input type="number" step="0.01" inputmode="decimal" data-fk="${k}" value="${esc(v||'')}" />`
@@ -12581,7 +12672,7 @@ function formularioFicha(tpl, datos, soloLectura){
         else campo = `<input type="text" data-fk="${k}" value="${esc(v||'')}" />`
         return `<div class="ff-campo"><label>${esc(f.label||'')}${req}</label>${campo}</div>`
       }).join('')}
-    ${cierra}`).join('') || '<p class="rem-note">Esta ficha no tiene preguntas todavía.</p>'
+    ${cierra}`).join('') || (anteriores ? '' : '<p class="rem-note">Esta ficha no tiene preguntas todavía.</p>')) + anteriores
 }
 
 /* asegura que el token esté vigente justo antes de una operación que lo exige */
@@ -12974,7 +13065,15 @@ async function saveFichaCliente(){
   if(!fichaEdit || !cdCliente) return
   const tpl = fichaEdit.template
   const data = leerFicha()
-  const enUso = new Set([].concat(...Object.values(data).map(v => Array.isArray(v) ? v : [v])).filter(x => typeof x === 'string'))
+  /* qué pregunta hay en cada posición, y lo que ya no tiene pregunta se guarda
+     aparte en vez de perderse (ver alinearFicha) */
+  const campos = camposDePlantilla(tpl)
+  if(campos) data._campos = campos
+  const previos = (fichaEdit.record && fichaEdit.record.data) || {}
+  const sobras = alinearFicha(tpl, previos).sobras
+  if(sobras.length) data._anteriores = sobras
+  const enUso = new Set([].concat(...Object.values(data).map(v => Array.isArray(v) ? v : [v]),
+    ...sobras.map(s => [].concat(s.v))).filter(x => typeof x === 'string'))
   const originales = {}
   Object.entries(fichaEdit.originales || {}).forEach(([editada, orig]) => { if(enUso.has(editada)) originales[editada] = orig })
   if(Object.keys(originales).length) data._originales = originales
