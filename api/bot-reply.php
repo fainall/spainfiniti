@@ -56,7 +56,11 @@ function supa($method, $path, $body = null) {
 supa('POST', 'rpc/liberar_abonos_vencidos', new stdClass);
 $botRows = supa('GET', 'bot_config?id=eq.1&select=*');
 $bot = (is_array($botRows) && count($botRows)) ? $botRows[0] : [];
-$services = supa('GET', 'services?select=id,name,price,duration,short_desc,long_desc,cat_id') ?: [];
+/* select=* y no una lista de columnas: si la columna "interno" aun no existe, la consulta igual responde */
+$services = supa('GET', 'services?select=*') ?: [];
+if (!is_array($services) || isset($services['message'])) $services = [];
+/* Un servicio marcado "Ocultar en la web" (Luis, 21-dic) tampoco lo conoce Mariet */
+$services = array_values(array_filter($services, fn($s) => is_array($s) && empty($s['interno'])));
 /* select=* y no una lista de columnas: si la columna interna aun no existe, la consulta igual responde */
 $categorias = supa('GET', 'categories?select=*');
 if (!is_array($categorias) || isset($categorias['message'])) $categorias = [];

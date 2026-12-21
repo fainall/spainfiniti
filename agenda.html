@@ -3461,6 +3461,11 @@ html.fotos-protegidas img[data-clin]{-webkit-touch-callout:none;-webkit-user-dra
           <label style="margin-top:14px">Categoría <span style="color:var(--red)">*</span></label>
           <select id="svcCat"></select>
           <button class="mini-link" onclick="openSvcCatModal()">+ Nueva categoría</button>
+          <!-- Servicio interno (Luis, 21-dic): como una categoría interna, pero solo este servicio -->
+          <div class="sw-row" style="margin-top:16px">
+            <label class="sw"><input type="checkbox" id="svcInterno" /><i></i></label>
+            <div class="sw-txt"><strong>Ocultar en la web</strong><span>Solo para el equipo. Se sigue agendando y cobrando en el panel, pero no aparece en el sitio web, no se puede reservar desde la web y Mariet no lo ofrece.</span></div>
+          </div>
         </div>
         <div class="fbox">
           <h3 style="font-size:.95rem;font-weight:600;margin-bottom:10px">Selecciona qué profesionales realizarán el servicio</h3>
@@ -4750,7 +4755,7 @@ html.fotos-protegidas img[data-clin]{-webkit-touch-callout:none;-webkit-user-dra
 </div>
 
 <script>window.CATALOGO_INTERNO = true   /* la agenda tambien ve las categorias internas */</script>
-<script src="/supabase-client.js?v=21"></script>
+<script src="/supabase-client.js?v=22"></script>
 <script src="/data.js?v=7"></script>
 <script src="/editor-fotos.js?v=5"></script>
 <script src="/visor-fotos.js?v=1"></script>
@@ -5299,7 +5304,8 @@ function flattenServices(){
   const out=[]
   ;(CATS()).forEach(c => (c.services||[]).forEach(s => out.push({
     id:s.id, name:s.name, duration:parseDur(s.duration), price:s.price, cat:c.name,
-    original:s.hasDiscount ? (s.originalPrice||'') : '', dcto:s.hasDiscount ? (s.discountLabel||'') : ''
+    original:s.hasDiscount ? (s.originalPrice||'') : '', dcto:s.hasDiscount ? (s.discountLabel||'') : '',
+    interno:!!s.interno
   })))
   state.services = out
 }
@@ -15638,7 +15644,7 @@ function listaServicios(){
     (list.length ? '' : '<p class="rem-note" style="margin:0 0 10px">Todavía no tiene servicios: créalos con <strong>+ Nuevo</strong> y elige esta categoría.</p>')+
     list.map(s=>`<div class="adm-row" draggable-row="svc" data-id="${s.id}">
       <span class="asa" onmousedown="iniciarArrastre(event,this.parentElement)" title="Arrastra para reordenar">⠿</span>
-      <span class="ar-name">${esc(s.name)}</span>
+      <span class="ar-name">${esc(s.name)}${s.interno?' <span class="cat-interna" title="No aparece en el sitio web ni lo ofrece Mariet">🔒 Oculto en la web</span>':''}</span>
       <span class="ar-meta">${s.duration} min</span>
       <span class="ar-meta">${s.original ? '<span class="ar-tachado">' + esc(s.original) + '</span>' : ''}${esc(s.price||'')}${s.dcto ? '<span class="ar-dcto">' + esc(s.dcto) + '</span>' : ''}</span>
       <span class="adm-dot">● Activo</span>
@@ -15723,6 +15729,7 @@ async function openSvcModal(id){
   document.getElementById('svcPrice').value = conDcto ? precioNormal(raw.original_price) : (s ? precioNormal(s.price) : '')
   document.getElementById('svcDur').value=s?s.duration:60
   fillSvcCatSelect('svcCat', raw?raw.cat_id:(svcCats[0]||{}).id)
+  document.getElementById('svcInterno').checked=!!(raw && raw.interno)
   document.getElementById('svcShort').value=raw?(raw.short_desc||''):''
   document.getElementById('svcLong').value=raw?(raw.long_desc||''):''
   document.getElementById('svcImg').value=raw?(raw.img||''):''
@@ -15799,6 +15806,10 @@ async function saveSvc(){
     discount_label:dcto.valido ? dcto.pct + '% DCTO' : '',
     discount_text:dcto.valido ? document.getElementById('svcDiscText').value.trim() : '',
     includes:document.getElementById('svcIncludes').value.split('\n').map(x=>x.trim()).filter(Boolean) }
+  /* "interno" solo se manda si importa: así guardar un servicio normal no depende de esa columna */
+  const interno=document.getElementById('svcInterno').checked
+  const eraInterno=!!(id && ((window.__svcRows||[]).find(x=>x.id===id)||{}).interno)
+  if(interno || eraInterno) row.interno=interno
   const oldName=(state.services.find(x=>x.id===id)||{}).name
   const sesOn=document.getElementById('svcSesOn').checked
   const sesTotal=parseInt(document.getElementById('svcSesTotal').value)||0
@@ -15827,7 +15838,7 @@ async function saveSvc(){
     await reloadServices()
     await saveSvcProfs(name, oldName)
     closeModal('svcModal'); renderAdmin()
-    toast('Servicio guardado · ya se ve en el sitio web','success')
+    toast(interno || catInterna(catName(row.cat_id)) ? 'Servicio guardado · solo para el equipo, no se ve en el sitio web' : 'Servicio guardado · ya se ve en el sitio web','success')
   }catch(e){ console.error(e); toast('Error al guardar el servicio','error') }
 }
 /* guarda, para cada profesional, si realiza o no este servicio */
@@ -16022,7 +16033,7 @@ async function reloadServices(){
     const rows=await supabase.fetch('services',{order:'sort_order.asc'}) || []
     window.__svcRows=rows
     await loadSvcCats()
-    state.services=rows.map(r=>({ id:r.id, name:r.name, duration:parseDur(r.duration), price:r.price, cat:catName(r.cat_id) }))
+    state.services=rows.map(r=>({ id:r.id, name:r.name, duration:parseDur(r.duration), price:r.price, cat:catName(r.cat_id), interno:!!r.interno }))
   }catch(e){ console.warn('No se pudieron recargar los servicios',e) }
 }
 /* sin id crea una categoría; con id la edita (nombre, bajada, descripción y si es interna) */

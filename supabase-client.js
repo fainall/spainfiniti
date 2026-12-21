@@ -303,6 +303,7 @@ async function loadFromSupabase() {
           gcDiscountEnabled: s.gc_discount_enabled || false,
           gcDiscountPercent: s.gc_discount_percent || 0,
           gcPrice: s.gc_price || '',
+          interno: !!s.interno,
           sortOrder: s.sort_order
         }))
     }))
@@ -312,7 +313,12 @@ async function loadFromSupabase() {
        la pide marcando window.CATALOGO_INTERNO antes de cargar este archivo.
        El respaldo del navegador guarda solo lo publico, porque lo comparten
        todas las paginas del sitio. */
+    /* Lo mismo con un servicio suelto marcado "Ocultar en la web" (Luis, 21-dic:
+       las manicures solo para clientas antiguas). Si con eso una categoria se
+       queda sin servicios, tampoco se muestra. */
     const categories = todas.filter(c => !c.interna)
+      .map(c => ({ ...c, services: c.services.filter(s => !s.interno) }))
+      .filter(c => c.services.length || !todas.find(t => t.id === c.id).services.length)
     window.CATALOGO_ORIGEN = 'base'
     guardarCatalogo(categories)
     return window.CATALOGO_INTERNO ? todas : categories
