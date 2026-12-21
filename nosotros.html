@@ -326,7 +326,44 @@
     <span class="tag">Lo que hacemos</span>
     <h2>Servicios que te Renuevan</h2>
   </div>
-  <div class="svo-grid" id="svoGrid"></div>
+  <!-- respaldo: al cargar la pagina, directorio.js lo reemplaza por las categorias del panel -->
+  <div class="svo-grid" id="svoGrid">
+  <div class="svo-item fu" style="transition-delay:0s"
+       onclick="window.location='/categoria/podologia-clinica'">
+    <h4>Podología Clínica</h4>
+    <p>Atención integral, tratamientos preventivos y correctivos especializados para recuperar la salud y el confort de tus pies.</p>
+  </div>
+  <div class="svo-item fu" style="transition-delay:0.08s"
+       onclick="window.location='/categoria/manicure-pedicure'">
+    <h4>Pedicure Spa</h4>
+    <p>Cuidado profundo de pies con esmaltados de larga duración y acabados elegantes e impecables.</p>
+  </div>
+  <div class="svo-item fu" style="transition-delay:0.16s"
+       onclick="window.location='/categoria/adicionales-mani-pedi'">
+    <h4>Adicionales Mani &amp; Pedi</h4>
+    <p>Complementos ideales de esmaltado, exfoliación, hidratación y retiro seguro de productos para embellecer tus uñas.</p>
+  </div>
+  <div class="svo-item fu" style="transition-delay:0.24s"
+       onclick="window.location='/categoria/desintoxicantes'">
+    <h4>Tratamientos Desintoxicantes</h4>
+    <p>Terapias diseñadas para purificar el organismo, eliminar toxinas, reducir retención de líquidos y equilibrar tu energía.</p>
+  </div>
+  <div class="svo-item fu" style="transition-delay:0s"
+       onclick="window.location='/categoria/cuidado-facial-spa'">
+    <h4>Cuidado Facial Spa</h4>
+    <p>Limpiezas profundas y tratamientos revitalizantes con tecnología estética para un rostro luminoso y saludable.</p>
+  </div>
+  <div class="svo-item fu" style="transition-delay:0.08s"
+       onclick="window.location='/categoria/masajes-terapeuticos'">
+    <h4>Masajes Terapéuticos</h4>
+    <p>Relajación profunda, alivio de tensiones y bienestar integral a través de técnicas expertas y piedras calientes.</p>
+  </div>
+  <div class="svo-item fu" style="transition-delay:0.16s"
+       onclick="window.location='/categoria/pestanas-cejas'">
+    <h4>Pestañas &amp; Cejas</h4>
+    <p>Realza tu mirada con tratamientos de lifting, ondulación, tinte, bótox y perfilación armónica de cejas.</p>
+  </div>
+  </div>
 </section>
 
 <!-- GALLERY -->
@@ -353,30 +390,14 @@
 <script src="/supabase-client.js?v=22"></script>
 <script src="/data.js?v=7"></script>
 <script src="/common.js?v=22"></script>
+<script src="/directorio.js?v=1"></script>
 <script>
 document.getElementById('navContainer').innerHTML = renderNavbar('Nosotros')
 document.getElementById('footerContainer').innerHTML = renderFooter()
 document.getElementById('floatingContainer').innerHTML = renderFloating()
 
-/* Services overview cards (static — from categories) */
-const overviewData = [
-  { name: 'Podología Clínica', desc: 'Atención profesional para la salud de tus pies.', cat: 'podologia-clinica' },
-  { name: 'Manicure & Pedicure', desc: 'Embellece y cuida tus manos y pies.', cat: 'manicure-pedicure' },
-  { name: 'Masajes Terapéuticos', desc: 'Libera el estrés y equilibra cuerpo y mente.', cat: 'masajes-terapeuticos' },
-  { name: 'Desintoxicación Iónica', desc: 'Elimina toxinas y reactiva tu energía.', cat: 'desintoxicantes' },
-  { name: 'Cuidado Facial', desc: 'Tratamientos faciales para una piel radiante.', cat: 'cuidado-facial-spa' },
-  { name: 'Depilación', desc: 'Piel suave con técnicas profesionales.', cat: 'depilacion' },
-  { name: 'Pestañas & Cejas', desc: 'Transforma y resalta tu mirada.', cat: 'pestanas-cejas' },
-  { name: 'Tratamientos Corporales', desc: 'Moldea y renueva tu figura.', cat: 'tratamientos-corporales' },
-]
-
-document.getElementById('svoGrid').innerHTML = overviewData.map((s, i) => `
-  <div class="svo-item fu" style="transition-delay:${(i % 4) * 0.08}s"
-       onclick="window.location='/categoria/${s.cat}'">
-    <h4>${s.name}</h4>
-    <p>${s.desc}</p>
-  </div>
-`).join('')
+/* Tarjetas de servicios: las categorias que hay en el panel (ver directorio.js) */
+initSupabaseData().then(vivo => { if (vivo) dirPintar(CATEGORIES) }).catch(() => {})
 
 /* Load dynamic content from Supabase */
 async function loadNosotrosContent() {

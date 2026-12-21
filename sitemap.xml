@@ -5,37 +5,37 @@
 
   <url>
     <loc>https://spainfinity.cl/</loc>
-    <lastmod>2026-05-12</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://spainfinity.cl/servicios</loc>
-    <lastmod>2026-05-12</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://spainfinity.cl/giftcard</loc>
-    <lastmod>2026-05-12</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
     <loc>https://spainfinity.cl/nosotros</loc>
-    <lastmod>2026-05-12</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://spainfinity.cl/contacto</loc>
-    <lastmod>2026-05-12</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
     <loc>https://spainfinity.cl/promocion</loc>
-    <lastmod>2026-05-12</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
@@ -52,22 +52,7 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://spainfinity.cl/categoria/masajes-terapeuticos</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://spainfinity.cl/categoria/cuidado-facial-spa</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://spainfinity.cl/categoria/depilacion</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-  <url>
-    <loc>https://spainfinity.cl/categoria/tratamientos-corporales</loc>
+    <loc>https://spainfinity.cl/categoria/adicionales-mani-pedi</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -77,19 +62,19 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://spainfinity.cl/categoria/pestanas-cejas</loc>
+    <loc>https://spainfinity.cl/categoria/cuidado-facial-spa</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://spainfinity.cl/categoria/adicionales-mani-pedi</loc>
+    <loc>https://spainfinity.cl/categoria/masajes-terapeuticos</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://spainfinity.cl/categoria/plantillas</loc>
+    <loc>https://spainfinity.cl/categoria/pestanas-cejas</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
+    <priority>0.8</priority>
   </url>
 
 </urlset>
