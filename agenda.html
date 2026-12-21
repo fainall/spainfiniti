@@ -14715,8 +14715,15 @@ function iniciarArrastre(e, fila){
 }
 
 async function guardarOrden(caja, tipo){
-  const ids = [...caja.querySelectorAll('.adm-row[draggable-row]')].map(x=>x.dataset.id).filter(Boolean)
+  let ids = [...caja.querySelectorAll('.adm-row[draggable-row]')].map(x=>x.dataset.id).filter(Boolean)
   if(!ids.length) return
+  /* con el filtro Activos/Inactivos solo se ve una parte del equipo: las que se
+     movieron se acomodan en los mismos lugares que ocupaban, y las ocultas no se
+     mueven (si no, quedarían con números repetidos y el orden se mezclaría) */
+  if(tipo==='prof'){
+    const todas = state.professionals.map(p=>p.id), vistas = new Set(ids), nuevas = [...ids]
+    ids = todas.map(id => vistas.has(id) ? nuevas.shift() : id)
+  }
   const tabla = tipo==='prof' ? 'professionals' : 'services'
   try{
     await Promise.all(ids.map((id,i)=> supabase.update(tabla, id, { sort_order:i })))
@@ -15098,7 +15105,15 @@ function admProfesionales(){
       <div class="adm-head"><span></span><button class="btn-primary" onclick="openGroupModal()">+ Nuevo grupo</button></div>
       ${rows || '<div class="empty-state"><div style="font-size:2.2rem;margin-bottom:6px">🔍</div>No hay resultados para mostrar</div>'}`
   }
-  const rows=state.professionals.map(p=>{
+  /* filtro Activos / Inactivos / Todos (Luis, 21-dic); se recuerda en este computador */
+  const nAct=state.professionals.filter(p=>p.active!==false).length, nIna=state.professionals.length-nAct
+  const filtro=admProfFiltro()
+  const visibles=state.professionals.filter(p=> filtro==='todos' ? true : filtro==='inactivos' ? p.active===false : p.active!==false)
+  const filtroHtml=`<div class="mtabs" style="margin:0 0 12px">
+    <button class="${filtro==='activos'?'on':''}" onclick="admProfSetFiltro('activos')">Activos (${nAct})</button>
+    <button class="${filtro==='inactivos'?'on':''}" onclick="admProfSetFiltro('inactivos')">Inactivos (${nIna})</button>
+    <button class="${filtro==='todos'?'on':''}" onclick="admProfSetFiltro('todos')">Todos (${state.professionals.length})</button></div>`
+  const rows=visibles.map(p=>{
     const m=metaOf(p.id)
     const days=Array.isArray(p.work_days)?p.work_days:JSON.parse(p.work_days||'[]')
     const dn=days.map(d=>DOW_ADM[(d+6)%7].slice(0,3)).join(' · ')
@@ -15118,8 +15133,11 @@ function admProfesionales(){
       <button class="mini-btn" onclick="openProModal('${p.id}')">✎ Editar</button></div>`}).join('')
   return tabs+`<div class="inv-notice">⭐ <strong>Edita a tu equipo de trabajo.</strong> Puedes cambiar sus horarios, qué servicios realizan, su color en la agenda y su comisión.</div>
     <div class="adm-head"><span></span><button class="btn-primary" onclick="openProModal()">+ Nuevo profesional</button></div>
-    ${rows || '<div class="empty-state">Aún no hay profesionales.</div>'}`
+    ${filtroHtml}
+    ${rows || (state.professionals.length ? `<div class="empty-state">No hay profesionales ${filtro==='inactivos'?'inactivos':'activos'}.</div>` : '<div class="empty-state">Aún no hay profesionales.</div>')}`
 }
+function admProfFiltro(){ try{ const v=localStorage.getItem('admProfFiltro'); return ['activos','inactivos','todos'].includes(v)?v:'activos' }catch(e){ return 'activos' } }
+function admProfSetFiltro(v){ try{ localStorage.setItem('admProfFiltro', v) }catch(e){} renderAdmin() }
 const PRO_TABS_ADM = ['basicos','horario','perfil','documentos']
 function proTab(name,btn){
   PRO_TABS_ADM.forEach(n=>document.getElementById('prtab-'+n).classList.toggle('on',n===name))

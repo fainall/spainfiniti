@@ -31,230 +31,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Montserrat:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,700;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="stylesheet" href="/styles.css?v=18">
 <style>
-/* ── CATEGORY WHEEL (HERO) ─────────────────── */
-.category-wheel-section {
-  width: 100%;
-  position: relative;
-  background: linear-gradient(180deg, #c4a96c 0%, #B89B5E 40%, #a8894f 100%);
-  overflow: hidden;
-  margin-top: 72px;
-}
-
-/* Badge */
-.center-badge-container {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  z-index: 100;
-  pointer-events: auto;
-}
-
-.wheel-badge {
-  width: 130px;
-  height: 130px;
-  background: var(--white);
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 10px 50px rgba(0,0,0,0.3);
-  position: relative;
-  transition: transform 0.4s ease, box-shadow 0.4s ease;
-}
-.wheel-badge:hover {
-  transform: scale(1.08);
-  box-shadow: 0 14px 60px rgba(0,0,0,0.35);
-}
-
-.badge-arrow {
-  color: var(--gold);
-  font-size: 2rem;
-  font-weight: 300;
-  transition: transform 0.3s ease;
-}
-.wheel-badge:hover .badge-arrow { transform: translateX(4px); }
-
-.badge-text-svg {
-  position: absolute;
-  top: 5px; left: 5px;
-  width: 120px; height: 120px;
-  animation: spin 15s linear infinite;
-}
-
-@keyframes spin { 100% { transform: rotate(360deg); } }
-
-/* Swiper */
-.swiper {
-  width: 100%;
-  height: 92vh;
-  min-height: 600px;
-  max-height: 860px;
-}
-
-.swiper-slide {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  cursor: pointer;
-  transition: opacity 0.5s ease;
-}
-
-/* Image */
-.slide-img-wrapper {
-  height: 58%;
-  width: 100%;
-  overflow: hidden;
-  position: relative;
-  background: var(--navy);
-}
-
-.slide-img-wrapper::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(26,36,54,0.1) 0%, rgba(26,36,54,0.05) 60%, rgba(184,155,94,0.4) 100%);
-  z-index: 1;
-  pointer-events: none;
-}
-
-.slide-img-wrapper img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  opacity: 0.3;
-  transform: scale(1.15);
-  filter: saturate(0.6);
-  transition: all 0.8s cubic-bezier(0.25, 0.8, 0.25, 1);
-}
-
-/* Text area */
-.slide-text-wrapper {
-  flex-grow: 1;
-  width: 100%;
-  background: transparent;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 0 10%;
-  text-align: center;
-  position: relative;
-  z-index: 10;
-}
-
-/* Polygon */
-.poly-highlight {
-  position: absolute;
-  top: -50px;
-  bottom: -10px;
-  left: 3%;
-  right: 3%;
-  background: linear-gradient(180deg, #9a7f42 0%, #A3854E 100%);
-  clip-path: polygon(0% 10%, 50% 0%, 100% 10%, 100% 90%, 50% 100%, 0% 90%);
-  opacity: 0;
-  transform: scale(0.85);
-  transition: all 0.7s cubic-bezier(0.25, 0.8, 0.25, 1);
-  z-index: -1;
-  box-shadow: 0 20px 50px rgba(26, 36, 54, 0.5);
-}
-
-.poly-highlight::after {
-  content: '';
-  position: absolute;
-  top: 8px; left: 8px; right: 8px; bottom: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  clip-path: polygon(0% 10%, 50% 0%, 100% 10%, 100% 90%, 50% 100%, 0% 90%);
-}
-
-/* Content */
-.slide-content {
-  opacity: 0.4;
-  transform: translateY(24px);
-  transition: all 0.7s cubic-bezier(0.25, 0.8, 0.25, 1);
-  color: rgba(255,255,255,0.7);
-}
-
-.cat-subtitle {
-  font-family: 'Montserrat', sans-serif;
-  font-size: clamp(0.55rem, 0.9vw, 0.7rem);
-  text-transform: uppercase;
-  letter-spacing: 3px;
-  margin-bottom: 14px;
-  font-weight: 400;
-  opacity: 0.8;
-}
-
-.cat-title {
-  font-family: 'Playfair Display', serif;
-  font-size: clamp(1rem, 2vw, 1.4rem);
-  font-weight: 700;
-  line-height: 1.2;
-  transition: all 0.6s cubic-bezier(0.25, 0.8, 0.25, 1);
-  position: relative;
-  padding-bottom: 0;
-}
-
-/* Active slide */
-.swiper-slide-active .slide-img-wrapper img {
-  opacity: 1;
-  transform: scale(1);
-  filter: saturate(1);
-}
-.swiper-slide-active .poly-highlight {
-  opacity: 1;
-  transform: scale(1);
-}
-.swiper-slide-active .slide-content {
-  opacity: 1;
-  transform: translateY(0);
-  color: var(--white);
-}
-
-.swiper-slide-active .cat-subtitle {
-  opacity: 1;
-  letter-spacing: 4px;
-}
-
-.swiper-slide-active .cat-title {
-  font-size: clamp(1.5rem, 3.5vw, 2.4rem);
-  padding-bottom: 24px;
-  font-weight: 700;
-}
-
-.swiper-slide-active .cat-title::after {
-  content: '';
-  position: absolute;
-  bottom: 0; left: 50%; transform: translateX(-50%);
-  width: 60px; height: 2px;
-  background: rgba(255,255,255,0.6);
-  border-radius: 1px;
-}
-
-/* Arrows */
-.swiper-button-next, .swiper-button-prev {
-  color: var(--white) !important;
-  background: rgba(26, 36, 54, 0.5);
-  backdrop-filter: blur(8px);
-  width: 50px !important; height: 50px !important;
-  border-radius: 50%;
-  top: 30% !important;
-  transition: all 0.3s ease;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.2);
-  border: 1px solid rgba(255,255,255,0.1);
-}
-.swiper-button-next:hover, .swiper-button-prev:hover {
-  background: rgba(197, 164, 103, 0.9);
-  border-color: rgba(197, 164, 103, 0.5);
-  transform: scale(1.08);
-}
-.swiper-button-next::after, .swiper-button-prev::after { font-size: 1.1rem !important; font-weight: 600; }
-.swiper-button-prev { left: 16px !important; }
-.swiper-button-next { right: 16px !important; }
+/* El carrusel de categorias del comienzo se quito (pedido de Luis, 21-dic):
+   la pagina parte con "Sobre nosotros", separada del menu fijo de arriba */
+.about-sec { margin-top: 72px; }
 
 /* ── ELEGANT UX ANIMATIONS ─────────────────── */
 @keyframes fadeUp {
@@ -917,11 +699,6 @@
 .btn-submit:hover { background: var(--gold); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(197,164,103,0.35); }
 
 /* ── RESPONSIVE ──────────────────────────────── */
-@media (max-width: 1024px) {
-  .swiper { height: 80vh; min-height: 540px; max-height: 740px; }
-  .swiper-button-next, .swiper-button-prev { width: 45px !important; height: 45px !important; }
-  .poly-highlight { top: -45px; }
-}
 @media (max-width: 1000px) {
   .about-inner { grid-template-columns: 1fr; gap: 40px; }
   .about-sec { padding: 72px 24px; }
@@ -940,17 +717,7 @@
   .horarios-badge { width: 280px; height: 360px; }
 }
 @media (max-width: 768px) {
-  .category-wheel-section { margin-top: 60px; }
-  .swiper { height: 75vh; min-height: 480px; max-height: 640px; }
-  .slide-img-wrapper { height: 55%; }
-  .slide-text-wrapper { padding-left: 5%; padding-right: 5%; }
-  .wheel-badge { width: 110px; height: 110px; }
-  .badge-text-svg { width: 100px; height: 100px; top: 5px; left: 5px; }
-  .badge-arrow { font-size: 1.5rem; }
-  .swiper-button-next, .swiper-button-prev { width: 40px !important; height: 40px !important; }
-  .swiper-button-next::after, .swiper-button-prev::after { font-size: 1rem !important; }
-  .poly-highlight { top: -15px; left: 2%; right: 2%; clip-path: polygon(0% 5%, 50% 0%, 100% 5%, 100% 95%, 50% 100%, 0% 95%); }
-  .poly-highlight::after { clip-path: polygon(0% 5%, 50% 0%, 100% 5%, 100% 95%, 50% 100%, 0% 95%); }
+  .about-sec { margin-top: 60px; }
 }
 @media (max-width: 600px) {
   .horarios-badge { width: 280px; height: 390px; padding: 52px 32px; }
@@ -958,16 +725,6 @@
   .horarios-badge h3 { font-size: 1.6rem; }
   .why-grid { grid-template-columns: 1fr; }
   .about-stats { flex-direction: column; gap: 16px; }
-}
-@media (max-width: 480px) {
-  .swiper { height: 70vh; min-height: 440px; max-height: 560px; }
-  .slide-img-wrapper { height: 52%; }
-  .wheel-badge { width: 90px; height: 90px; }
-  .badge-text-svg { width: 80px; height: 80px; top: 5px; left: 5px; }
-  .badge-arrow { font-size: 1.2rem; }
-  .swiper-button-next, .swiper-button-prev { width: 35px !important; height: 35px !important; }
-  .poly-highlight { top: -10px; clip-path: polygon(0% 3%, 50% 0%, 100% 3%, 100% 97%, 50% 100%, 0% 97%); }
-  .poly-highlight::after { clip-path: polygon(0% 3%, 50% 0%, 100% 3%, 100% 97%, 50% 100%, 0% 97%); }
 }
 </style>
 
@@ -1726,27 +1483,6 @@
 <!-- NAV -->
 <div id="navContainer"></div>
 
-<!-- HERO — CATEGORY WHEEL ─────────────────────── -->
-<section class="category-wheel-section">
-  <a href="/servicios.html" class="center-badge-container" style="text-decoration:none">
-    <div class="wheel-badge">
-      <svg class="badge-text-svg" viewBox="0 0 100 100">
-        <path id="badgePath" fill="transparent" d="M 50,50 m -35,0 a 35,35 0 1,1 70,0 a 35,35 0 1,1 -70,0" />
-        <text font-size="10" font-family="Montserrat" font-weight="600" fill="#A3854E" letter-spacing="1">
-          <textPath href="#badgePath">AQUI• • ESCOGE EL TRATAMIENTO • </textPath>
-        </text>
-      </svg>
-      <span class="badge-arrow">→</span>
-    </div>
-  </a>
-
-  <div class="swiper category-swiper">
-    <div class="swiper-wrapper" id="swiperWrapper"></div>
-    <div class="swiper-button-prev"></div>
-    <div class="swiper-button-next"></div>
-  </div>
-</section>
-
 <!-- ABOUT ──────────────────────────────────────── -->
 <section class="about-sec">
   <div class="about-inner">
@@ -2284,63 +2020,10 @@ async function submitHomeContactForm(e) {
 <script src="/supabase-client.js?v=22"></script>
 <script src="/data.js?v=7"></script>
 <script src="/common.js?v=22"></script>
-<script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
 <script>
 document.getElementById('navContainer').innerHTML = renderNavbar('Inicio')
 document.getElementById('footerContainer').innerHTML = renderFooter()
 document.getElementById('floatingContainer').innerHTML = renderFloating()
-
-/* ── CATEGORY WHEEL ──────────────────────────── */
-const catMeta = [
-  { id: 'podologia-clinica',     subtitle: 'Atención integral especializada' },
-  { id: 'manicure-pedicure',     subtitle: 'Uñas perfectas, manos renovadas' },
-  { id: 'adicionales-mani-pedi', subtitle: 'Detalles que marcan la diferencia' },
-  { id: 'tratamientos-corporales', subtitle: 'Redefine tu silueta y revitaliza tu cuerpo' },
-  { id: 'desintoxicantes',       subtitle: 'Purifica tu organismo y renueva tu energía' },
-  { id: 'depilacion',            subtitle: 'Piel suave y libre de vello por semanas' },
-  { id: 'cuidado-facial-spa',    subtitle: 'Rostro limpio, luminoso y saludable' },
-  { id: 'masajes-terapeuticos',  subtitle: 'Relajación profunda y alivio muscular' },
-  { id: 'pestanas-cejas',        subtitle: 'Transforma y resalta tu mirada' },
-]
-
-const swiperWrapper = document.getElementById('swiperWrapper')
-catMeta.forEach(cm => {
-  const cat = getCategoryById(cm.id)
-  if (!cat) return
-  const slide = document.createElement('div')
-  slide.className = 'swiper-slide'
-  slide.innerHTML = `
-    <div class="slide-img-wrapper" onclick="location.href='/categoria/${cat.id}'">
-      <img src="${cat.heroImg}" alt="${cat.name}" loading="lazy">
-    </div>
-    <div class="slide-text-wrapper" onclick="location.href='/categoria/${cat.id}'">
-      <div class="poly-highlight"></div>
-      <div class="slide-content">
-        <h4 class="cat-subtitle">${cm.subtitle}</h4>
-        <h2 class="cat-title">${cat.name}</h2>
-      </div>
-    </div>
-  `
-  swiperWrapper.appendChild(slide)
-})
-
-const swiper = new Swiper('.category-swiper', {
-  loop: true,
-  centeredSlides: true,
-  slidesPerView: 1,
-  speed: 800,
-  grabCursor: true,
-  breakpoints: {
-    640: { slidesPerView: 1 },
-    950: { slidesPerView: 3 },
-    1200: { slidesPerView: 3 }
-  },
-  navigation: {
-    nextEl: '.swiper-button-next',
-    prevEl: '.swiper-button-prev',
-  },
-  keyboard: { enabled: true }
-})
 
 /* ── FEATURED SERVICES ──────────────────────── */
 const featuredIds = [
@@ -2427,28 +2110,6 @@ document.querySelectorAll('[data-count]').forEach(el => counterObs.observe(el))
 // Re-render when Supabase data arrives (backup)
 window.addEventListener('categories-updated', () => {
   renderFeatured()
-  // Category wheel
-  swiperWrapper.innerHTML = ''
-  catMeta.forEach(cm => {
-    const cat = getCategoryById(cm.id)
-    if (!cat) return
-    const slide = document.createElement('div')
-    slide.className = 'swiper-slide'
-    slide.innerHTML = `
-      <div class="slide-img-wrapper" onclick="location.href='/categoria/${cat.id}'">
-        <img src="${cat.heroImg}" alt="${cat.name}" loading="lazy">
-      </div>
-      <div class="slide-text-wrapper" onclick="location.href='/categoria/${cat.id}'">
-        <div class="poly-highlight"></div>
-        <div class="slide-content">
-          <h4 class="cat-subtitle">${cm.subtitle}</h4>
-          <h2 class="cat-title">${cat.name}</h2>
-        </div>
-      </div>
-    `
-    swiperWrapper.appendChild(slide)
-  })
-  swiper.update()
 })
 
 initShared()
