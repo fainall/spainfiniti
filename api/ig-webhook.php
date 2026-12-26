@@ -120,6 +120,7 @@ $responde = ig_puede_responder($cfg, $from) && ($encendido || ig_es_prueba($cfg,
 http_response_code(200);
 echo 'ok';
 if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); }
+elseif (function_exists('litespeed_finish_request')) { litespeed_finish_request(); }
 else { @ob_end_flush(); @flush(); }
 ignore_user_abort(true);
 set_time_limit(120);

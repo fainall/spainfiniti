@@ -159,6 +159,20 @@ if ($msgId !== '' && in_array($msgId, $idsPrev, true)) { echo 'ok'; exit; }
    segundos y Meta reintenta el mismo mensaje si tardamos */
 if ($msgId !== '') { $idsPrev[] = $msgId; @file_put_contents($idsFile, json_encode(array_slice($idsPrev, -500))); }
 
+/* ── Se le contesta a Meta YA y se sigue trabajando ──
+   Meta espera unos 20 segundos y corta. El servidor es LiteSpeed, que no tiene
+   fastcgi_finish_request sino litespeed_finish_request: la conexión quedaba
+   abierta todo el rato y, al cortar Meta, el servidor mataba el proceso con la
+   respuesta a medio hacer. El cliente se quedaba sin contestación (26-dic).
+   Va antes de bajar fotos y transcribir audios, que también demoran. */
+ignore_user_abort(true);
+set_time_limit(180);
+http_response_code(200);
+echo 'ok';
+if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); }
+elseif (function_exists('litespeed_finish_request')) { litespeed_finish_request(); }
+else { @ob_end_flush(); @flush(); }
+
 /* ── Fotos y audios: se convierten a texto ──
    Antes llegaban como "📷 Imagen" y Mariet no entendia nada. Ahora el audio se
    transcribe y la foto se describe, y el resto sigue igual que con un texto. */
@@ -257,7 +271,7 @@ require_once __DIR__ . '/wa-voz.php';
 $esNotaDeVoz = in_array($tipoMsg, ['audio', 'voice'], true);
 $conVoz = wa_voz_habilitada($cfg) && !wa_pide_texto($text) && ($esNotaDeVoz || wa_pide_audio($text));
 
-if (!$encendido && !wa_es_prueba($from)) { http_response_code(200); exit('ok'); }
+if (!$encendido && !wa_es_prueba($from)) exit;
 
 /* chat en pausa (alguien del equipo lo esta atendiendo): se guarda lo que escribio
    el cliente, para que el asistente tenga el contexto cuando vuelva, pero no responde */
@@ -269,19 +283,13 @@ if (wa_en_pausa($from)) {
     $histP[] = ['role' => 'user', 'content' => mb_substr($text, 0, 2000)];
     if (count($histP) > 16) $histP = array_slice($histP, -16);
     @file_put_contents($fileP, json_encode($histP, JSON_UNESCAPED_UNICODE));
-    http_response_code(200); exit('ok');
+    exit;
 }
 
-/* ── Meta reintenta si tarda la respuesta: se contesta ya y se sigue trabajando ── */
 $dir = __DIR__ . '/bot-sessions';
 @mkdir($dir, 0755, true);
 
-/* (los mensajes repetidos ya se descartaron al recibirlos) */
-
-http_response_code(200);
-echo 'ok';
-if (function_exists('fastcgi_finish_request')) { fastcgi_finish_request(); }
-else { @ob_end_flush(); @flush(); }
+/* (los mensajes repetidos ya se descartaron al recibirlos, y a Meta ya se le contestó) */
 
 /* ── Sesión de conversación (archivo por número) ──
    El cliente muchas veces escribe en dos o tres mensajes seguidos ("A la 11" /
